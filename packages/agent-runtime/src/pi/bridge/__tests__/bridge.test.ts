@@ -35,6 +35,38 @@ interface MockCreateAgentSessionServicesOptions {
   resourceLoaderOptions: MockPiResourceLoaderOptions;
 }
 
+interface MockDynamicTool {
+  name: string;
+  execute(
+    toolCallId: string,
+    params: Record<string, unknown>,
+    signal: AbortSignal | undefined,
+  ): Promise<{
+    content: Array<{ type: string; text: string }>;
+    isError?: boolean;
+  }>;
+}
+
+interface MockCreateAgentSessionOptions {
+  customTools?: MockDynamicTool[];
+}
+
+interface Deferred<T> {
+  promise: Promise<T>;
+  resolve(value: T): void;
+}
+
+function createDeferred<T>(): Deferred<T> {
+  let resolvePromise: ((value: T) => void) | undefined;
+  const promise = new Promise<T>((resolve) => {
+    resolvePromise = resolve;
+  });
+  if (!resolvePromise) {
+    throw new Error("Failed to create deferred promise");
+  }
+  return { promise, resolve: resolvePromise };
+}
+
 const {
   mockCreateAgentSession,
   mockCreateAgentSessionServices,
@@ -154,12 +186,14 @@ function sessionParams(args: {
   cwd?: string;
   instructionMode?: "append" | "replace";
   options?: BridgeJsonRpcObject;
+  dynamicTools?: BridgeJsonRpcObject[];
 }): BridgeJsonRpcObject {
   return {
     cwd: args.cwd ?? "/tmp/worktree",
     instructionMode: args.instructionMode ?? "append",
     options: { ...CANONICAL_OPTIONS, ...args.options },
     threadId: args.threadId,
+    ...(args.dynamicTools ? { dynamicTools: args.dynamicTools } : {}),
   };
 }
 
@@ -1024,6 +1058,211 @@ describe("pi bridge", () => {
       });
       expect(mockCreateAgentSession).not.toHaveBeenCalled();
       expect(mockResourceLoaders).toHaveLength(0);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("disposes a session that finishes starting after thread/stop", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const deferredStart = createDeferred<{
+      session: ControlledPiAgentSession;
+    }>();
+    const piSession = createControlledPiAgentSession();
+    mockCreateAgentSession.mockImplementation(() => deferredStart.promise);
+
+    try {
+      bridge.sendRequest(
+        50,
+        "thread/start",
+        sessionParams({ threadId: "thread-deferred-stop" }),
+      );
+      await bridge.flushWork();
+      expect(mockCreateAgentSession).toHaveBeenCalledOnce();
+      expect(bridge.hasResponse(50)).toBe(false);
+
+      bridge.sendRequest(51, "thread/stop", {
+        ...threadRef("thread-deferred-stop"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await expect(bridge.waitForResponse(51)).resolves.toMatchObject({
+        id: 51,
+        result: { ok: true },
+      });
+
+      deferredStart.resolve({ session: piSession });
+      await expect(bridge.waitForResponse(50)).resolves.toMatchObject({
+        id: 50,
+        error: {
+          code: -32000,
+          message: "Pi thread session was replaced or stopped during startup",
+        },
+      });
+      expect(piSession.dispose).toHaveBeenCalledOnce();
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("lets a new session replace one that is still starting", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const deferredStart = createDeferred<{
+      session: ControlledPiAgentSession;
+    }>();
+    const staleSession = createControlledPiAgentSession();
+    const currentSession = createControlledPiAgentSession();
+    mockCreateAgentSession
+      .mockImplementationOnce(() => deferredStart.promise)
+      .mockResolvedValueOnce({ session: currentSession });
+
+    try {
+      bridge.sendRequest(
+        60,
+        "thread/start",
+        sessionParams({ threadId: "thread-generation-replacement" }),
+      );
+      await bridge.flushWork();
+
+      bridge.sendRequest(
+        61,
+        "thread/start",
+        sessionParams({
+          cwd: "/tmp/replacement",
+          threadId: "thread-generation-replacement",
+        }),
+      );
+      await expect(bridge.waitForResponse(61)).resolves.toMatchObject({
+        id: 61,
+      });
+
+      deferredStart.resolve({ session: staleSession });
+      await expect(bridge.waitForResponse(60)).resolves.toMatchObject({
+        id: 60,
+        error: {
+          code: -32000,
+          message: "Pi thread session was replaced or stopped during startup",
+        },
+      });
+      expect(staleSession.dispose).toHaveBeenCalledOnce();
+      expect(currentSession.dispose).not.toHaveBeenCalled();
+
+      bridge.sendRequest(62, "thread/stop", {
+        ...threadRef("thread-generation-replacement"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      currentSession.finishAbort();
+      await bridge.waitForResponse(62);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("rejects a stale session's retained dynamic tool callback", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const staleSession = createControlledPiAgentSession();
+    const currentSession = createControlledPiAgentSession();
+    let retainedTool: MockDynamicTool | undefined;
+    mockCreateAgentSession
+      .mockImplementationOnce(
+        async (options: MockCreateAgentSessionOptions) => {
+          retainedTool = options.customTools?.find(
+            (tool) => tool.name === "forwarded_tool",
+          );
+          return { session: staleSession };
+        },
+      )
+      .mockResolvedValueOnce({ session: currentSession });
+
+    try {
+      bridge.sendRequest(
+        70,
+        "thread/start",
+        sessionParams({
+          threadId: "thread-retained-tool",
+          dynamicTools: [
+            {
+              name: "forwarded_tool",
+              description: "Forward a test tool",
+              inputSchema: { type: "object" },
+            },
+          ],
+        }),
+      );
+      await bridge.waitForResponse(70);
+      expect(retainedTool).toBeDefined();
+
+      bridge.sendRequest(
+        71,
+        "thread/start",
+        sessionParams({ threadId: "thread-retained-tool" }),
+      );
+      await bridge.flushWork();
+      staleSession.finishAbort();
+      await bridge.waitForResponse(71);
+
+      await expect(
+        retainedTool?.execute("retained-call", { value: "stale" }, undefined),
+      ).rejects.toThrow("Thread session not found");
+      expect(
+        bridge.messages.some((message) => message.method === "item/tool/call"),
+      ).toBe(false);
+
+      bridge.sendRequest(72, "thread/stop", {
+        ...threadRef("thread-retained-tool"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      currentSession.finishAbort();
+      await bridge.waitForResponse(72);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("disposes a partially constructed session when startup fails", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const piSession = createControlledPiAgentSession();
+    piSession.setActiveToolsByName.mockImplementation(() => {
+      throw new Error("failed to activate custom tools");
+    });
+    mockCreateAgentSession.mockResolvedValue({ session: piSession });
+
+    try {
+      bridge.sendRequest(
+        80,
+        "thread/start",
+        sessionParams({
+          threadId: "thread-partial-start-failure",
+          dynamicTools: [
+            {
+              name: "forwarded_tool",
+              description: "Forward a test tool",
+              inputSchema: { type: "object" },
+            },
+          ],
+        }),
+      );
+      await expect(bridge.waitForResponse(80)).resolves.toMatchObject({
+        id: 80,
+        error: { code: -32000, message: "failed to activate custom tools" },
+      });
+      expect(piSession.dispose).toHaveBeenCalledOnce();
+
+      bridge.sendRequest(
+        81,
+        "turn/start",
+        turnStartParams("thread-partial-start-failure", [
+          { type: "text", text: "must not run" },
+        ]),
+      );
+      await expect(bridge.waitForResponse(81)).resolves.toMatchObject({
+        id: 81,
+        error: { code: -32000, message: "No active pi session" },
+      });
     } finally {
       bridge.restore();
     }

@@ -241,11 +241,12 @@ const closingSessions = new Map<string, Promise<string | undefined>>();
 const { forwardToolCall, handleToolCallResponse, resolvePendingToolCalls } =
   createPendingToolCallTracker({ sendToolCall: send });
 
-function createForwardToolCall(getThreadId: () => string): ToolCallForwarder {
+function createForwardToolCall(
+  sessionArgs: CurrentThreadSessionArgs,
+): ToolCallForwarder {
   return (toolName, args) => {
-    const threadId = getThreadId();
-    const threadSession = sessions.get(threadId);
-    if (!threadSession || threadSession.closing) {
+    const threadSession = getCurrentThreadSession(sessionArgs);
+    if (!threadSession) {
       return Promise.resolve({
         content: "Thread session not found",
         isError: true,
@@ -257,7 +258,7 @@ function createForwardToolCall(getThreadId: () => string): ToolCallForwarder {
       // can run under a new thread id while keeping its persisted-file name.
       providerThreadId: threadSession.providerThreadId,
       scope: threadSession,
-      threadId,
+      threadId: sessionArgs.threadId,
       toolName,
     });
   };
@@ -447,11 +448,22 @@ function getCurrentThreadSession(
   return threadSession;
 }
 
-function removeThreadSessionIfCurrent(args: CurrentThreadSessionArgs): void {
-  const threadSession = sessions.get(args.threadId);
-  if (threadSession?.sessionSerial === args.sessionSerial) {
+function disposeFailedOrStaleThreadSession(
+  threadSession: ThreadSession,
+  args: CurrentThreadSessionArgs,
+): void {
+  const current = sessions.get(args.threadId);
+  if (current === threadSession) {
+    if (threadSession.closing) {
+      return;
+    }
     sessions.delete(args.threadId);
   }
+  resolvePendingToolCalls(
+    threadSession,
+    "Pi thread session failed or was replaced while tool call was pending",
+  );
+  threadSession.session.stop();
 }
 
 function createOnPiEvent(
@@ -574,12 +586,12 @@ function buildSessionOptions(
 function applyDynamicTools(
   sessionOptions: PiSdkSessionOptions,
   dynamicTools: readonly DynamicToolDefinition[] | undefined,
-  threadId: string,
+  sessionArgs: CurrentThreadSessionArgs,
 ): void {
   if (dynamicTools && dynamicTools.length > 0) {
     sessionOptions.customTools = buildDynamicTools(
       dynamicTools,
-      createForwardToolCall(() => threadId),
+      createForwardToolCall(sessionArgs),
     );
   }
 }
@@ -762,15 +774,16 @@ async function startPiThreadSession(
     });
   }
 
+  const sessionSerial = nextSessionSerial();
+  const sessionArgs = { sessionSerial, threadId };
   const sessionOptions = buildSessionOptions({ params, providerThreadId });
   sessionOptions.recordThreadId = threadId;
-  applyDynamicTools(sessionOptions, params.dynamicTools, threadId);
+  applyDynamicTools(sessionOptions, params.dynamicTools, sessionArgs);
 
-  const sessionSerial = nextSessionSerial();
   const session = new PiSdkSession(
     sessionOptions,
-    createOnPiEvent({ sessionSerial, threadId }),
-    createOnSessionDone({ sessionSerial, threadId }),
+    createOnPiEvent(sessionArgs),
+    createOnSessionDone(sessionArgs),
   );
 
   const threadSession: ThreadSession = {
@@ -784,8 +797,13 @@ async function startPiThreadSession(
   try {
     await session.start();
   } catch (error) {
-    removeThreadSessionIfCurrent({ sessionSerial, threadId });
+    disposeFailedOrStaleThreadSession(threadSession, sessionArgs);
     throw error;
+  }
+
+  if (getCurrentThreadSession(sessionArgs) !== threadSession) {
+    disposeFailedOrStaleThreadSession(threadSession, sessionArgs);
+    throw new Error("Pi thread session was replaced or stopped during startup");
   }
 }
 
