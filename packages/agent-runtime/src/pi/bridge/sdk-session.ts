@@ -9,6 +9,7 @@ import {
   type BashSpawnHook,
   type ContextUsage,
   type CreateAgentSessionOptions,
+  type ExtensionCommandContextActions,
   type ModelRuntime,
   type PromptOptions,
   type ToolDefinition,
@@ -16,6 +17,10 @@ import {
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { getBridgeRecorder } from "@bb/provider-bridge-protocol/bridge-kit";
 import { createConfiguredPiServices } from "./configured-services.js";
+import {
+  createPiExtensionUIContext,
+  type PiExtensionInteractionRequester,
+} from "./extension-ui.js";
 
 export interface PiSdkSessionOptions {
   cwd: string;
@@ -27,6 +32,7 @@ export interface PiSdkSessionOptions {
   sessionFilePath?: string;
   systemPrompt?: string;
   appendSystemPrompt?: string;
+  extensionInteractions?: PiExtensionInteractionRequester;
   /**
    * The bb thread this session serves. Pi runs in-process (no provider
    * pipe), so record mode captures the SDK boundary instead: every
@@ -327,8 +333,39 @@ export class PiSdkSession {
     });
     this.session = session;
 
+    const extensionInteractions = this.options.extensionInteractions;
+    const commandContextActions: ExtensionCommandContextActions = {
+      waitForIdle: () => session.waitForIdle(),
+      newSession: async () => {
+        throw new Error("Pi session replacement is not available through bb");
+      },
+      fork: async () => {
+        throw new Error("Pi session forking is not available through bb");
+      },
+      navigateTree: async () => {
+        throw new Error("Pi tree navigation is not available through bb");
+      },
+      switchSession: async () => {
+        throw new Error("Pi session switching is not available through bb");
+      },
+      reload: async () => {
+        extensionInteractions?.cancel(
+          "Pi extensions reloaded while awaiting user interaction",
+        );
+        await session.reload();
+      },
+    };
     await session.bindExtensions({
+      ...(extensionInteractions
+        ? {
+            uiContext: createPiExtensionUIContext(
+              session.extensionRunner.getUIContext(),
+              extensionInteractions,
+            ),
+          }
+        : {}),
       mode: "rpc",
+      commandContextActions,
       abortHandler: () => {
         void session.abort();
       },
@@ -462,6 +499,9 @@ export class PiSdkSession {
   }
 
   detach(): void {
+    this.options.extensionInteractions?.cancel(
+      "Pi SDK session detached while awaiting user interaction",
+    );
     this.rejectPendingInputConsumptions(
       "Pi SDK session detached before input was consumed",
     );

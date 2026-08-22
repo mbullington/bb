@@ -8,7 +8,10 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { AgentSessionEvent } from "@earendil-works/pi-coding-agent";
+import type {
+  AgentSessionEvent,
+  ExtensionUIContext,
+} from "@earendil-works/pi-coding-agent";
 
 type ControlledPiAgentSessionListener = (event: AgentSessionEvent) => void;
 
@@ -261,7 +264,11 @@ interface ControlledPiAgentSession {
   compact: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
   emit(event: AgentSessionEvent): void;
-  extensionRunner: { emit: ReturnType<typeof vi.fn> };
+  extensionRunner: {
+    emit: ReturnType<typeof vi.fn>;
+    getUIContext: ReturnType<typeof vi.fn>;
+  };
+  extensionUI(): ExtensionUIContext;
   finishAbort(): void;
   finishPrompt(): void;
   getActiveToolNames: ReturnType<typeof vi.fn>;
@@ -269,6 +276,8 @@ interface ControlledPiAgentSession {
   hasExtensionHandlers: ReturnType<typeof vi.fn>;
   isStreaming: boolean;
   prompt: ReturnType<typeof vi.fn>;
+  reload: ReturnType<typeof vi.fn>;
+  reloadExtensions(): Promise<void>;
   requestExtensionShutdown(): void;
   sessionManager: { getLeafId: ReturnType<typeof vi.fn> };
   setActiveToolsByName: ReturnType<typeof vi.fn>;
@@ -279,6 +288,8 @@ function createControlledPiAgentSession(): ControlledPiAgentSession {
   let finishAbort: (() => void) | undefined;
   let finishPrompt: (() => void) | undefined;
   let extensionShutdownHandler: (() => void) | undefined;
+  let extensionReloadHandler: (() => Promise<void>) | undefined;
+  let extensionUIContext: ExtensionUIContext | undefined;
   const listeners: ControlledPiAgentSessionListener[] = [];
   const abort = vi.fn(
     () =>
@@ -289,8 +300,14 @@ function createControlledPiAgentSession(): ControlledPiAgentSession {
   return {
     abort,
     bindExtensions: vi.fn(
-      async (bindings: { shutdownHandler?: () => void }) => {
+      async (bindings: {
+        commandContextActions?: { reload: () => Promise<void> };
+        shutdownHandler?: () => void;
+        uiContext?: ExtensionUIContext;
+      }) => {
+        extensionReloadHandler = bindings.commandContextActions?.reload;
         extensionShutdownHandler = bindings.shutdownHandler;
+        extensionUIContext = bindings.uiContext;
       },
     ),
     compact: vi.fn(async () => undefined),
@@ -300,7 +317,20 @@ function createControlledPiAgentSession(): ControlledPiAgentSession {
         listener(event);
       }
     },
-    extensionRunner: { emit: vi.fn(async () => undefined) },
+    extensionRunner: {
+      emit: vi.fn(async () => undefined),
+      getUIContext: vi.fn(() => ({
+        select: async () => undefined,
+        confirm: async () => false,
+        input: async () => undefined,
+      })),
+    },
+    extensionUI() {
+      if (!extensionUIContext) {
+        throw new Error("Expected Pi extension UI to be bound");
+      }
+      return extensionUIContext;
+    },
     finishAbort() {
       if (!finishAbort) {
         throw new Error("Expected Pi abort to be waiting");
@@ -332,6 +362,13 @@ function createControlledPiAgentSession(): ControlledPiAgentSession {
         });
       },
     ),
+    reload: vi.fn(async () => undefined),
+    async reloadExtensions(): Promise<void> {
+      if (!extensionReloadHandler) {
+        throw new Error("Expected Pi extension reload handler to be bound");
+      }
+      await extensionReloadHandler();
+    },
     requestExtensionShutdown(): void {
       if (!extensionShutdownHandler) {
         throw new Error("Expected Pi extension shutdown handler to be bound");
@@ -484,6 +521,218 @@ describe("pi bridge", () => {
       restorePiBridgeStdout();
       bridge.restore();
       stderrWrite.mockRestore();
+    }
+  });
+
+  it("round-trips exact select, confirm, and input values through interaction/request", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const piSession = createControlledPiAgentSession();
+    mockCreateAgentSession.mockResolvedValue({ session: piSession });
+
+    try {
+      bridge.sendRequest(
+        102,
+        "thread/start",
+        sessionParams({ threadId: "thread-extension-ui" }),
+      );
+      await bridge.waitForResponse(102);
+
+      const selected = piSession
+        .extensionUI()
+        .select("Pick", ["first", "  exact choice  "]);
+      await bridge.flushWork();
+      const selectRequest = bridge.messages.find(
+        (message) => message.method === "interaction/request",
+      );
+      expect(selectRequest).toMatchObject({
+        id: "pi-interaction-1",
+        params: {
+          threadId: "thread-extension-ui",
+          providerThreadId: "thread-extension-ui",
+          turnId: null,
+          experimental_scope: "thread",
+          payload: {
+            kind: "user_question",
+            questions: [{ id: "pi-extension-ui-1" }],
+          },
+        },
+      });
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: selectRequest?.id,
+          result: {
+            kind: "user_answer",
+            answers: {
+              "pi-extension-ui-1": { selected: ["option-1"] },
+            },
+          },
+        }),
+      );
+      await expect(selected).resolves.toBe("  exact choice  ");
+
+      const confirmed = piSession.extensionUI().confirm("Continue?", "Really?");
+      await bridge.flushWork();
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "pi-interaction-2",
+          result: {
+            kind: "user_answer",
+            answers: { "pi-extension-ui-2": { selected: ["no"] } },
+          },
+        }),
+      );
+      await expect(confirmed).resolves.toBe(false);
+
+      const input = piSession.extensionUI().input("Value", "type here");
+      await bridge.flushWork();
+      expect(bridge.messages).toContainEqual(
+        expect.objectContaining({
+          id: "pi-interaction-3",
+          method: "interaction/request",
+          params: expect.objectContaining({
+            payload: expect.objectContaining({
+              questions: [
+                expect.objectContaining({
+                  experimental_responseMode: "verbatim",
+                  experimental_placeholder: "type here",
+                }),
+              ],
+            }),
+          }),
+        }),
+      );
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "pi-interaction-3",
+          result: {
+            kind: "user_answer",
+            answers: {
+              "pi-extension-ui-3": {
+                selected: [],
+                experimental_verbatimText: "  exact\nvalue  ",
+              },
+            },
+          },
+        }),
+      );
+      await expect(input).resolves.toBe("  exact\nvalue  ");
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("cancels only the concurrent dialog whose signal aborts or timeout expires", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const piSession = createControlledPiAgentSession();
+    mockCreateAgentSession.mockResolvedValue({ session: piSession });
+
+    try {
+      bridge.sendRequest(
+        103,
+        "thread/start",
+        sessionParams({ threadId: "thread-concurrent-extension-ui" }),
+      );
+      await bridge.waitForResponse(103);
+
+      const controller = new AbortController();
+      const aborted = piSession
+        .extensionUI()
+        .input("Abort me", undefined, { signal: controller.signal });
+      let selectedSettled = false;
+      const selected = piSession
+        .extensionUI()
+        .select("Keep me", ["exact selection"])
+        .finally(() => {
+          selectedSettled = true;
+        });
+      await bridge.flushWork();
+      const [abortedRequest, selectedRequest] = bridge.messages.filter(
+        (message) => message.method === "interaction/request",
+      );
+      if (
+        abortedRequest?.id === undefined ||
+        selectedRequest?.id === undefined
+      ) {
+        throw new Error("Expected two concurrent interaction requests");
+      }
+
+      controller.abort();
+      await expect(aborted).resolves.toBeUndefined();
+      expect(selectedSettled).toBe(false);
+      expect(
+        bridge.messages.filter(
+          (message) => message.method === "interaction/cancel",
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          params: expect.objectContaining({ requestId: abortedRequest.id }),
+        }),
+      ]);
+
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: selectedRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: { "pi-extension-ui-2": { selected: ["option-0"] } },
+          },
+        }),
+      );
+      await expect(selected).resolves.toBe("exact selection");
+
+      const timedOut = piSession
+        .extensionUI()
+        .input("Time out", undefined, { timeout: 1 });
+      let confirmedSettled = false;
+      const confirmed = piSession
+        .extensionUI()
+        .confirm("Keep waiting", "Still pending")
+        .finally(() => {
+          confirmedSettled = true;
+        });
+      await bridge.flushWork();
+      const [, , timedOutRequest, confirmedRequest] = bridge.messages.filter(
+        (message) => message.method === "interaction/request",
+      );
+      if (
+        timedOutRequest?.id === undefined ||
+        confirmedRequest?.id === undefined
+      ) {
+        throw new Error("Expected two more concurrent interaction requests");
+      }
+
+      await expect(timedOut).resolves.toBeUndefined();
+      expect(confirmedSettled).toBe(false);
+      expect(
+        bridge.messages.filter(
+          (message) => message.method === "interaction/cancel",
+        ),
+      ).toEqual([
+        expect.objectContaining({
+          params: expect.objectContaining({ requestId: abortedRequest.id }),
+        }),
+        expect.objectContaining({
+          params: expect.objectContaining({ requestId: timedOutRequest.id }),
+        }),
+      ]);
+
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: confirmedRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: { "pi-extension-ui-4": { selected: ["yes"] } },
+          },
+        }),
+      );
+      await expect(confirmed).resolves.toBe(true);
+    } finally {
+      bridge.restore();
     }
   });
 
@@ -1155,6 +1404,187 @@ describe("pi bridge", () => {
       await bridge.flushWork();
       currentSession.finishAbort();
       await bridge.waitForResponse(62);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("cancels an outstanding question when Pi extensions reload", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const piSession = createControlledPiAgentSession();
+    mockCreateAgentSession.mockResolvedValue({ session: piSession });
+
+    try {
+      bridge.sendRequest(
+        76,
+        "thread/start",
+        sessionParams({ threadId: "thread-reload-question" }),
+      );
+      await bridge.waitForResponse(76);
+
+      const answer = piSession.extensionUI().input("Old value");
+      await bridge.flushWork();
+      const staleRequest = bridge.messages
+        .filter((message) => message.method === "interaction/request")
+        .at(-1);
+      if (staleRequest?.id === undefined) {
+        throw new Error("Expected interaction request before reload");
+      }
+
+      await piSession.reloadExtensions();
+      await expect(answer).resolves.toBeUndefined();
+      expect(piSession.reload).toHaveBeenCalledOnce();
+      expect(bridge.messages).toContainEqual(
+        expect.objectContaining({
+          method: "interaction/cancel",
+          params: expect.objectContaining({
+            requestId: staleRequest.id,
+            reason: "Pi extensions reloaded while awaiting user interaction",
+          }),
+        }),
+      );
+
+      const currentAnswer = piSession.extensionUI().input("New value");
+      await bridge.flushWork();
+      const currentRequest = bridge.messages
+        .filter((message) => message.method === "interaction/request")
+        .at(-1);
+      if (currentRequest?.id === undefined) {
+        throw new Error("Expected interaction request after reload");
+      }
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: staleRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: {
+              "pi-extension-ui-1": {
+                selected: [],
+                experimental_verbatimText: "stale",
+              },
+            },
+          },
+        }),
+      );
+      await bridge.flushWork();
+
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: currentRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: {
+              "pi-extension-ui-2": {
+                selected: [],
+                experimental_verbatimText: "current",
+              },
+            },
+          },
+        }),
+      );
+      await expect(currentAnswer).resolves.toBe("current");
+
+      bridge.sendRequest(77, "thread/stop", {
+        ...threadRef("thread-reload-question"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      piSession.finishAbort();
+      await bridge.waitForResponse(77);
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("cancels an old question on replacement and rejects its late answer", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const piSessions = [
+      createControlledPiAgentSession(),
+      createControlledPiAgentSession(),
+    ];
+    mockCreateAgentSession
+      .mockResolvedValueOnce({ session: piSessions[0] })
+      .mockResolvedValueOnce({ session: piSessions[1] });
+
+    try {
+      bridge.sendRequest(
+        73,
+        "thread/start",
+        sessionParams({ threadId: "thread-stale-question" }),
+      );
+      await bridge.waitForResponse(73);
+
+      const staleAnswer = piSessions[0]?.extensionUI().select("Old", ["old"]);
+      await bridge.flushWork();
+      const staleRequest = bridge.messages
+        .filter((message) => message.method === "interaction/request")
+        .at(-1);
+      if (staleRequest?.id === undefined) {
+        throw new Error("Expected stale interaction request");
+      }
+
+      bridge.sendRequest(
+        74,
+        "thread/start",
+        sessionParams({ threadId: "thread-stale-question" }),
+      );
+      await bridge.flushWork();
+      await expect(staleAnswer).resolves.toBeUndefined();
+      piSessions[0]?.finishAbort();
+      await bridge.waitForResponse(74);
+
+      let currentSettled = false;
+      const currentAnswer = piSessions[1]
+        ?.extensionUI()
+        .select("New", ["replacement"])
+        .finally(() => {
+          currentSettled = true;
+        });
+      await bridge.flushWork();
+      const currentRequest = bridge.messages
+        .filter((message) => message.method === "interaction/request")
+        .at(-1);
+      if (currentRequest?.id === undefined) {
+        throw new Error("Expected replacement interaction request");
+      }
+      expect(currentRequest.id).not.toBe(staleRequest.id);
+
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: staleRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: { "pi-extension-ui-1": { selected: ["option-0"] } },
+          },
+        }),
+      );
+      await bridge.flushWork();
+      expect(currentSettled).toBe(false);
+
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: currentRequest.id,
+          result: {
+            kind: "user_answer",
+            answers: { "pi-extension-ui-1": { selected: ["option-0"] } },
+          },
+        }),
+      );
+      await expect(currentAnswer).resolves.toBe("replacement");
+
+      bridge.sendRequest(75, "thread/stop", {
+        ...threadRef("thread-stale-question"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      piSessions[1]?.finishAbort();
+      await bridge.waitForResponse(75);
     } finally {
       bridge.restore();
     }

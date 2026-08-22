@@ -524,6 +524,28 @@ describe("inbound request decoding", () => {
     ).toBeNull();
   });
 
+  it("decodes interaction cancellation notifications", () => {
+    const adapter = makeAdapter();
+
+    expect(
+      adapter.decodeInteractiveCancellation({
+        jsonrpc: "2.0",
+        method: "interaction/cancel",
+        params: {
+          requestId: "pi-interaction-1",
+          providerThreadId: "p_1",
+          threadId: "t_1",
+          reason: "Pi extensions reloaded",
+        },
+      }),
+    ).toEqual({
+      requestId: "pi-interaction-1",
+      providerThreadId: "p_1",
+      threadId: "t_1",
+      reason: "Pi extensions reloaded",
+    });
+  });
+
   it("decodes canonical interaction requests with the domain payload", () => {
     const adapter = makeAdapter();
     const decoded = adapter.decodeInteractiveRequest?.({

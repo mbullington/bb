@@ -48,6 +48,21 @@ type ApprovalTimelineItemStatus = Extract<
   "pending" | "interrupted"
 >;
 
+function providerTurnScope(interaction: ProviderPendingInteraction) {
+  if (interaction.turnId === null) {
+    throw new Error(
+      `Provider interaction ${interaction.id} requires a turn-scoped timeline event`,
+    );
+  }
+  return turnScope(interaction.turnId);
+}
+
+function userQuestionScope(interaction: ProviderPendingInteraction) {
+  return interaction.turnId === null
+    ? threadScope()
+    : turnScope(interaction.turnId);
+}
+
 function getApprovalResolution(
   interaction: ProviderPendingInteraction,
 ): ApprovalPendingInteractionResolution | null {
@@ -86,7 +101,7 @@ function appendPermissionGrantTimelineEvent(
     threadId: interaction.threadId,
     environmentId: thread?.environmentId ?? null,
     type: "system/permissionGrant/lifecycle",
-    scope: turnScope(interaction.turnId),
+    scope: providerTurnScope(interaction),
     data: {
       status: interaction.status,
       resolution: getApprovalResolution(interaction),
@@ -109,7 +124,7 @@ function appendPermissionGrantTimelineEventInTransaction(
     threadId: interaction.threadId,
     environmentId: thread?.environmentId ?? null,
     type: "system/permissionGrant/lifecycle",
-    scope: turnScope(interaction.turnId),
+    scope: providerTurnScope(interaction),
     data: {
       status: interaction.status,
       resolution: getApprovalResolution(interaction),
@@ -137,7 +152,7 @@ function appendUserQuestionTimelineEvent(
     threadId: interaction.threadId,
     environmentId: thread?.environmentId ?? null,
     type: "system/userQuestion/lifecycle",
-    scope: turnScope(interaction.turnId),
+    scope: userQuestionScope(interaction),
     data: {
       status: interaction.status,
       resolution: getUserQuestionResolution(interaction),
@@ -162,7 +177,7 @@ function appendUserQuestionTimelineEventInTransaction(
     threadId: interaction.threadId,
     environmentId: thread?.environmentId ?? null,
     type: "system/userQuestion/lifecycle",
-    scope: turnScope(interaction.turnId),
+    scope: userQuestionScope(interaction),
     data: {
       status: interaction.status,
       resolution: getUserQuestionResolution(interaction),
@@ -187,7 +202,7 @@ function appendApprovalItemEvent(
     environmentId: thread?.environmentId ?? null,
     type: item.status === "pending" ? "item/started" : "item/completed",
     providerThreadId: interaction.providerThreadId,
-    scope: turnScope(interaction.turnId),
+    scope: providerTurnScope(interaction),
     data: {
       providerThreadId: interaction.providerThreadId,
       item,
@@ -206,7 +221,7 @@ function appendApprovalItemEventInTransaction(
     environmentId: thread?.environmentId ?? null,
     type: item.status === "pending" ? "item/started" : "item/completed",
     providerThreadId: interaction.providerThreadId,
-    scope: turnScope(interaction.turnId),
+    scope: providerTurnScope(interaction),
     data: {
       providerThreadId: interaction.providerThreadId,
       item,

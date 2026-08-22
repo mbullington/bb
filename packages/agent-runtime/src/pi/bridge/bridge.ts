@@ -67,6 +67,12 @@ import { listPiBridgeModels } from "./model-list.js";
 import { getPiModelRuntime } from "./model-runtime.js";
 import { listPiExtensionCommands } from "./command-list.js";
 import {
+  createPiPendingInteractionTracker,
+  type PiBridgeInteractionCancelNotification,
+  type PiBridgeInteractionRequest,
+  type PiPendingInteractionTracker,
+} from "./pending-interaction-tracker.js";
+import {
   takeOverPiBridgeStdout,
   writePiBridgeProtocol,
 } from "./output-guard.js";
@@ -217,6 +223,7 @@ interface CurrentThreadSessionArgs {
 
 interface ThreadSession {
   session: PiSdkSession;
+  interactions: PiPendingInteractionTracker;
   sessionSerial: number;
   closing: boolean;
   /** Stable provider identity used to resolve the persisted session file. */
@@ -233,13 +240,17 @@ interface PiCommandOkResult {
 }
 
 let sessionSerialCounter = 0;
+let interactionRequestCounter = 0;
 
 // Runtime waits on thread/stop until Pi aborts the active operation or this
 // timeout forces disposal. Stop remains a best-effort success boundary.
 const THREAD_STOP_CLOSE_TIMEOUT_MS = 4_000;
 
 const { send, sendResult, sendError } = createBridgeIo<
-  BridgeEventNotification | BridgeToolCallRequest
+  | BridgeEventNotification
+  | BridgeToolCallRequest
+  | PiBridgeInteractionRequest
+  | PiBridgeInteractionCancelNotification
 >({ write: writePiBridgeProtocol });
 
 const sessions = new Map<string, ThreadSession>();
@@ -285,6 +296,7 @@ async function closeThreadSession(args: {
   }
 
   threadSession.closing = true;
+  threadSession.interactions.cancel(args.message);
   resolvePendingToolCalls(threadSession, args.message);
   const closePromise = Promise.resolve()
     .then(() =>
@@ -796,6 +808,17 @@ async function startPiThreadSession(
   sessionOptions.recordThreadId = threadId;
   applyDynamicTools(sessionOptions, params.dynamicTools, sessionArgs);
 
+  const interactions = createPiPendingInteractionTracker({
+    nextRequestId: () => {
+      interactionRequestCounter += 1;
+      return `pi-interaction-${interactionRequestCounter}`;
+    },
+    providerThreadId,
+    send,
+    sendCancel: send,
+    threadId,
+  });
+  sessionOptions.extensionInteractions = interactions;
   const session = new PiSdkSession(
     sessionOptions,
     createOnPiEvent(sessionArgs),
@@ -804,6 +827,7 @@ async function startPiThreadSession(
 
   const threadSession: ThreadSession = {
     session,
+    interactions,
     sessionSerial,
     closing: false,
     providerThreadId,
@@ -1165,8 +1189,15 @@ function extractInput(input: TurnStartParams["input"]): ExtractedInput {
 
 function handleParsedMessage(parsed: unknown): void {
   const response = decodeBridgeJsonRpcResponse(parsed);
-  if (response && handleToolCallResponse(response)) {
-    return;
+  if (response) {
+    if (handleToolCallResponse(response)) {
+      return;
+    }
+    for (const threadSession of sessions.values()) {
+      if (threadSession.interactions.handleResponse(response)) {
+        return;
+      }
+    }
   }
 
   const decoded = decodePiJsonRpcRequest(parsed);

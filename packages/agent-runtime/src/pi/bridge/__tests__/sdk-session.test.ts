@@ -117,12 +117,10 @@ const {
       label: "bash",
       description: "Execute a bash command",
       parameters: {},
-      execute: vi.fn(
-        async (): Promise<MockBashToolExecutionResult> => ({
-          content: [{ type: "text", text: "ok" }],
-          details: {},
-        }),
-      ),
+      execute: vi.fn(async (): Promise<MockBashToolExecutionResult> => ({
+        content: [{ type: "text", text: "ok" }],
+        details: {},
+      })),
     }),
   );
   const mockDefineTool = vi.fn(<TTool>(tool: TTool): TTool => tool);
@@ -338,6 +336,14 @@ describe("PiSdkSession", () => {
 
     expect(mockBindExtensions).toHaveBeenCalledWith({
       mode: "rpc",
+      commandContextActions: {
+        waitForIdle: expect.any(Function),
+        newSession: expect.any(Function),
+        fork: expect.any(Function),
+        navigateTree: expect.any(Function),
+        switchSession: expect.any(Function),
+        reload: expect.any(Function),
+      },
       abortHandler: expect.any(Function),
       shutdownHandler: expect.any(Function),
       onError: expect.any(Function),

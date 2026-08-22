@@ -35,6 +35,14 @@ const freeTextOnly: PendingInteractionUserQuestionQuestion = {
   allowFreeText: true,
 };
 
+const verbatimText: PendingInteractionUserQuestionQuestion = {
+  id: "exact",
+  prompt: "Exact value",
+  multiSelect: false,
+  allowFreeText: true,
+  experimental_responseMode: "verbatim",
+};
+
 describe("buildUserAnswerResolution", () => {
   it("returns the selected option for a single-select choice", () => {
     const state = createInitialFormState([singleSelect]);
@@ -96,6 +104,15 @@ describe("buildUserAnswerResolution", () => {
       { selected: [], freeText: "ship it" },
     );
   });
+
+  it("preserves a verbatim answer including whitespace", () => {
+    const state = createInitialFormState([verbatimText]);
+    state.exact.otherText = "  exact\nvalue  ";
+
+    expect(buildUserAnswerResolution([verbatimText], state).answers.exact).toEqual(
+      { selected: [], experimental_verbatimText: "  exact\nvalue  " },
+    );
+  });
 });
 
 describe("isQuestionAnswered", () => {
@@ -115,6 +132,16 @@ describe("isQuestionAnswered", () => {
         selected: [],
         otherSelected: true,
         otherText: "x",
+      }),
+    ).toBe(true);
+  });
+
+  it("accepts an empty string for a verbatim input", () => {
+    expect(
+      isQuestionAnswered(verbatimText, {
+        selected: [],
+        otherSelected: true,
+        otherText: "",
       }),
     ).toBe(true);
   });

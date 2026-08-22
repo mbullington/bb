@@ -106,7 +106,10 @@ interface ScriptedPiAgentSession {
   bindExtensions: ReturnType<typeof vi.fn>;
   compact: ReturnType<typeof vi.fn>;
   dispose: ReturnType<typeof vi.fn>;
-  extensionRunner: { emit: ReturnType<typeof vi.fn> };
+  extensionRunner: {
+    emit: ReturnType<typeof vi.fn>;
+    getUIContext: ReturnType<typeof vi.fn>;
+  };
   getActiveToolNames: ReturnType<typeof vi.fn>;
   getContextUsage: ReturnType<typeof vi.fn>;
   hasExtensionHandlers: ReturnType<typeof vi.fn>;
@@ -137,7 +140,14 @@ function createScriptedPiAgentSession(): ScriptedPiAgentSession {
     bindExtensions: vi.fn(async () => {}),
     compact: vi.fn(async () => {}),
     dispose: vi.fn(),
-    extensionRunner: { emit: vi.fn(async () => undefined) },
+    extensionRunner: {
+      emit: vi.fn(async () => undefined),
+      getUIContext: vi.fn(() => ({
+        select: async () => undefined,
+        confirm: async () => false,
+        input: async () => undefined,
+      })),
+    },
     getActiveToolNames: vi.fn(() => []),
     getContextUsage: vi.fn(() => undefined),
     hasExtensionHandlers: vi.fn(() => false),

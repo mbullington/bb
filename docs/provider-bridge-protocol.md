@@ -296,6 +296,24 @@ provider-native ids as vouched join keys on deltas; the assembler translates
 in both directions, so a bridge does zero id translation — including for a
 provider that mints its own turn ids (codex).
 
+## Interaction requests
+
+A bridge asks for user input through the generic `interaction/request` JSON-RPC
+request. Its payload and response are the canonical pending-interaction shapes;
+provider-native dialog protocols do not cross this boundary. By default,
+`turnId: null` means the runtime must resolve the active turn. The experimental
+`experimental_scope: "thread"` form instead means that no turn exists and is
+valid only for a `user_question` payload. Pi uses that form when an extension
+command calls `ctx.ui.select`, `ctx.ui.confirm`, or `ctx.ui.input` before Pi
+accepts the command as model-turn input.
+
+Thread-scoped questions are still owned by the live provider session. Stop,
+reload, replacement, failed startup, and process shutdown cancel its outstanding
+requests through the generic `interaction/cancel` notification. The runtime
+aborts the matching host registration, and the host interrupts the persisted
+interaction. Request ids are never reused by Pi, so a late response cannot
+resolve a successor session's question.
+
 ## Turn lifecycle
 
 State machine per thread, owned by the runtime's assembler, fed by the

@@ -17,6 +17,23 @@ content-block vocabulary; decide whether legacy aggregate fields still need to
 be accepted; and define any image MIME validation, decoding, or payload-size
 policy at the server boundary before making the helper stable.
 
+## Thread-scoped provider interactions (`experimental_interactionRequestParamsSchema` / `ExperimentalInteractionRequestParams.experimental_scope`, `BRIDGE_NOTIFICATION_METHODS.experimentalInteractionCancel`, `experimental_interactionCancelNotificationSchema`, `PendingInteractionUserQuestionQuestion.experimental_responseMode`, `PendingInteractionUserQuestionQuestion.experimental_placeholder`, and `PendingInteractionUserAnswer.experimental_verbatimText`)
+
+**What it does.** Lets a provider bridge raise a canonical `user_question`
+outside an active model turn and preserve a single text answer byte-for-byte.
+Pi uses it for extension-command `ctx.ui.select`, `ctx.ui.confirm`, and
+`ctx.ui.input` calls: option values remain internal canonical ids while the Pi
+bridge maps the selected id back to the exact extension option, and verbatim
+text retains whitespace and empty strings.
+
+**Audit before stabilizing.** Confirm which providers need thread-scoped
+questions; confirm per-dialog timeout and signal cancellation should keep using
+the same session-owned cancellation notification; verify option and text bounds
+against every client; and confirm verbatim input remains a question mode rather than earning
+a separate core interaction kind. Recheck that stop, reload, replacement,
+failed startup, and daemon/process loss interrupt persistence and reject late
+responses before removing the prefixes.
+
 ## Bridge record mode (`experimental_recordProviderChildIo` and `experimental_isProviderBridgeRecording`)
 
 **What it does.** `experimental_recordProviderChildIo` tees a provider

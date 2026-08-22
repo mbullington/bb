@@ -129,6 +129,7 @@ export interface AgentRuntimeOptions {
    *  The runtime converts provider-native requests into bb's shared pending-interaction contract. */
   onInteractiveRequest?: (
     request: PendingInteractionCreate,
+    signal?: AbortSignal,
   ) => Promise<PendingInteractionResolution>;
 
   /** Called on provider stderr lines. */

@@ -204,7 +204,11 @@ const threadEventScopeDefinitionByType = {
       "Thread-management operations use thread scope outside provider turns; tool-owned operations use turn scope so the operation stays with the tool call that caused it.",
   },
   "system/permissionGrant/lifecycle": { policy: "turn" },
-  "system/userQuestion/lifecycle": { policy: "turn" },
+  "system/userQuestion/lifecycle": {
+    policy: "thread-or-turn",
+    rationale:
+      "Provider questions normally belong to a model turn; extension-command questions can block before that command opens a turn.",
+  },
   "system/thread-provisioning": {
     policy: "thread",
     rationale:

@@ -413,6 +413,13 @@ export async function createHostDaemonApp(
   });
 
   const interactiveRequestRegistry = new InteractiveRequestRegistry({
+    onCancellation: (request, reason) => {
+      enqueueInteractiveInterrupt({
+        providerId: request.providerId,
+        reason,
+        threadIds: [request.threadId],
+      });
+    },
     registerRequest: (request) =>
       runSessionRequest({
         source: "registerInteractiveRequest",
@@ -585,9 +592,9 @@ export async function createHostDaemonApp(
           throw error;
         }
       }),
-    onInteractiveRequest: async (request) => {
+    onInteractiveRequest: async (request, signal) => {
       try {
-        return await interactiveRequestRegistry.registerAndWait(request);
+        return await interactiveRequestRegistry.registerAndWait(request, signal);
       } catch (error) {
         if (
           error instanceof InteractiveRequestRegistryError &&

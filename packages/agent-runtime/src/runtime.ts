@@ -46,6 +46,7 @@ import {
 } from "./execution-options.js";
 import {
   handleRuntimeProviderRequest,
+  scopeProviderRequestId,
   type ResolveRuntimeProviderRequestThreadIdArgs,
   type RuntimeProviderRequestKind,
 } from "./runtime-provider-requests.js";
@@ -326,6 +327,10 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
   let nextRequestId = 1;
   const threadIdentityRegistry = new RuntimeThreadIdentityRegistry();
   const threadRuntimeConfigs = new Map<string, ThreadRuntimeConfig>();
+  const interactiveRequestAbortControllers = new Map<
+    string,
+    AbortController
+  >();
   const codexThreadsRequiringAccountRestart = new Set<string>();
   const idleProviderSessionSinceMsByThreadId = new Map<string, number>();
   // Accepted turn dispatches awaiting the provider's turn/started. The
@@ -1164,6 +1169,21 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
   }
 
   function handleProviderNotification(args: RuntimeParsedMessageArgs): void {
+    const interactiveCancellation =
+      args.proc.adapter.decodeInteractiveCancellation(args.parsed);
+    if (interactiveCancellation) {
+      const key = scopeProviderRequestId(
+        args.proc.interactiveRequestScope,
+        interactiveCancellation.requestId,
+      );
+      const controller = interactiveRequestAbortControllers.get(key);
+      if (controller) {
+        interactiveRequestAbortControllers.delete(key);
+        controller.abort(new Error(interactiveCancellation.reason));
+      }
+      return;
+    }
+
     const sourceThreadId = getJsonRpcStringParam(args.parsed, "threadId");
     if (
       sourceThreadId !== undefined &&
@@ -1209,6 +1229,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
 
     if (parsedLine.kind === "request") {
       handleRuntimeProviderRequest({
+        interactiveRequestAbortControllers,
         getActiveTurnId: (threadId) => turnState.getActiveTurnId(threadId),
         getThreadExecutionOptions: (threadId) =>
           threadRuntimeConfigs.get(threadId)?.options,

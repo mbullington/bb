@@ -318,6 +318,7 @@
   ],
   "notificationMethods": [
     "error",
+    "interaction/cancel",
     "provider/raw",
     "provider/recovery",
     "session/replaced",
