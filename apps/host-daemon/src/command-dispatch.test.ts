@@ -180,6 +180,7 @@ function createRuntime(): FakeDispatchRuntime {
       hostedThreadIds.delete(args.threadId);
       return { providerCheckpointId: null };
     }),
+    applyExtensionAction: vi.fn(async () => ({ applied: true })),
     clearThreadGoal: vi.fn(async () => ({ cleared: true })),
     renameThread: vi.fn(async () => undefined),
     archiveThread: vi.fn(async () => undefined),

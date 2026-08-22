@@ -137,7 +137,15 @@ function seedThreadWithEarlyHeadState(
         parentToolCallId: null,
         data: JSON.stringify({
           kind: "provider-test/ui",
-          payload: { status: "ready" },
+          payload: {
+            terminal: {
+              id: "surface-1",
+              columns: 80,
+              rows: 24,
+              output: "\u001b[32mready\u001b[0m",
+              acceptsInput: true,
+            },
+          },
         }),
       });
       events.push({
@@ -261,7 +269,15 @@ describe("timeline head state under a budgeted window", () => {
 
     expect(unbudgeted.extensionStates).toContainEqual({
       kind: "provider-test/ui",
-      payload: { status: "ready" },
+      payload: {
+        terminal: {
+          id: "surface-1",
+          columns: 80,
+          rows: 24,
+          output: "\u001b[32mready\u001b[0m",
+          acceptsInput: true,
+        },
+      },
       sourceSeq: expect.any(Number),
     });
     expect(budgeted.extensionStates).toEqual(unbudgeted.extensionStates);

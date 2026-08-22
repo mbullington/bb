@@ -2,7 +2,9 @@ import {
   availableModelSchema,
   clientTurnRequestIdSchema,
   dynamicToolSchema,
+  extensionKindSchema,
   instructionModeSchema,
+  jsonValueSchema,
   promptInputSchema,
 } from "@bb/domain";
 import { z } from "zod";
@@ -32,6 +34,7 @@ export const BRIDGE_REQUEST_METHODS = {
   threadArchive: "thread/archive",
   threadUnarchive: "thread/unarchive",
   threadGoalClear: "thread/goal/clear",
+  experimentalExtensionAction: "extension/action",
   turnStart: "turn/start",
   turnSteer: "turn/steer",
   skillsConfigure: "skills/configure",
@@ -104,6 +107,24 @@ export const threadDiscardParamsSchema = threadRefParams;
 export const threadArchiveParamsSchema = threadRefParams;
 export const threadUnarchiveParamsSchema = threadRefParams;
 export const threadGoalClearParamsSchema = threadRefParams;
+
+export const experimental_extensionActionParamsSchema = threadRefParams
+  .extend({
+    extensionKind: extensionKindSchema,
+    action: jsonValueSchema,
+  })
+  .passthrough();
+
+export const experimental_extensionActionResultSchema = z
+  .object({ applied: z.boolean() })
+  .passthrough();
+
+export type ExperimentalExtensionActionParams = z.infer<
+  typeof experimental_extensionActionParamsSchema
+>;
+export type ExperimentalExtensionActionResult = z.infer<
+  typeof experimental_extensionActionResultSchema
+>;
 
 export const threadNameSetParamsSchema = z
   .object({

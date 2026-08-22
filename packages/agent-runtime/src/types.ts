@@ -3,8 +3,10 @@ import type {
   AvailableModel,
   ClientTurnRequestId,
   DynamicTool,
+  ExtensionKind,
   InstructionMode,
   JsonObject,
+  JsonValue,
   PendingInteractionCreate,
   PendingInteractionResolution,
   PromptInput,
@@ -325,6 +327,12 @@ interface SteerTurnStaleResult {
 
 export type SteerTurnResult = SteerTurnAppliedResult | SteerTurnStaleResult;
 
+export interface ApplyExtensionActionArgs {
+  threadId: string;
+  extensionKind: ExtensionKind;
+  action: JsonValue;
+}
+
 export interface StopThreadArgs {
   threadId: string;
 }
@@ -435,6 +443,10 @@ export interface AgentRuntime {
    * `resumeThread`. The provider process keeps running for other threads.
    */
   stopThread(args: StopThreadArgs): Promise<StopThreadResult>;
+
+  applyExtensionAction(
+    args: ApplyExtensionActionArgs,
+  ): Promise<{ applied: boolean }>;
 
   clearThreadGoal(args: ClearThreadGoalArgs): Promise<{ cleared: boolean }>;
 

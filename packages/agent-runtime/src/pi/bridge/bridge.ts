@@ -18,6 +18,7 @@ import {
   THREAD_DELTA_GRAMMAR_V3,
   THREAD_DELTA_NOTIFICATION_METHOD,
   modelListParamsSchema,
+  experimental_extensionActionParamsSchema,
   experimental_providerCommandListParamsSchema,
   experimental_providerMaintenanceParamsSchema,
   threadDiscardParamsSchema,
@@ -76,6 +77,7 @@ import {
   PI_EXTENSION_UI_STATE_KIND,
   type PiExtensionUIState,
 } from "./extension-state.js";
+import { piExtensionTerminalActionSchema } from "./terminal-extension-ui.js";
 import {
   takeOverPiBridgeStdout,
   writePiBridgeProtocol,
@@ -140,6 +142,10 @@ const piCommandSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("turn/steer"),
     params: turnSteerParamsSchema,
+  }),
+  z.object({
+    method: z.literal("extension/action"),
+    params: experimental_extensionActionParamsSchema,
   }),
   z.object({
     method: z.literal("thread/stop"),
@@ -769,6 +775,9 @@ async function handleRequest(
     case "turn/steer":
       await handleTurnSteer(request.id, request.params);
       break;
+    case "extension/action":
+      handleExtensionAction(request.id, request.params);
+      break;
     case "thread/stop":
       await handleThreadStop(request.id, request.params);
       break;
@@ -788,6 +797,9 @@ async function handleRequest(
 type ThreadForkParams = z.infer<typeof threadForkParamsSchema>;
 type TurnStartParams = z.infer<typeof turnStartParamsSchema>;
 type TurnSteerParams = z.infer<typeof turnSteerParamsSchema>;
+type ExtensionActionParams = z.infer<
+  typeof experimental_extensionActionParamsSchema
+>;
 type ThreadStopParams = z.infer<typeof threadStopParamsSchema>;
 type ThreadRefParams = z.infer<typeof threadDiscardParamsSchema>;
 
@@ -1155,6 +1167,30 @@ async function closePiThreadSession(
       threadId,
     })) ?? null;
   return { ok: true, providerCheckpointId };
+}
+
+function handleExtensionAction(
+  id: string | number,
+  params: ExtensionActionParams,
+): void {
+  const threadSession = sessions.get(params.threadId);
+  if (
+    threadSession === undefined ||
+    threadSession.closing ||
+    threadSession.providerThreadId !== params.providerThreadId ||
+    params.extensionKind !== PI_EXTENSION_UI_STATE_KIND
+  ) {
+    sendResult(id, { applied: false });
+    return;
+  }
+  const action = piExtensionTerminalActionSchema.safeParse(params.action);
+  if (!action.success) {
+    sendError(id, BRIDGE_JSON_RPC_ERRORS.INVALID_PARAMS, action.error.message);
+    return;
+  }
+  sendResult(id, {
+    applied: threadSession.session.applyExtensionAction(action.data),
+  });
 }
 
 async function handleThreadStop(

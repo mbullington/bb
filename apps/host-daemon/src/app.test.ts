@@ -238,6 +238,9 @@ function createFakeRuntime(): AgentRuntime {
     async stopThread() {
       return { providerCheckpointId: null };
     },
+    async applyExtensionAction() {
+      return { applied: true };
+    },
     async clearThreadGoal() {
       return { cleared: true };
     },

@@ -1118,6 +1118,12 @@ export interface ExperimentalProviderExtensionStateProps {
   payload: JsonValue;
   sourceSeq: number;
   placement: "aboveEditor" | "belowEditor";
+  /**
+   * Validate and dispatch one opaque action to this state kind in the current
+   * provider session. The promise never retries: callers decide whether an
+   * action is safe to repeat. Experimental: see docs/api_to_audit.md.
+   */
+  experimental_dispatchAction(action: JsonValue): Promise<{ applied: boolean }>;
 }
 
 /**
@@ -1129,6 +1135,19 @@ export interface ExperimentalProviderExtensionStateProps {
 export interface ExperimentalProviderExtensionStateRegistration {
   name: string;
   component: ComponentType<ExperimentalProviderExtensionStateProps>;
+}
+
+/**
+ * Host-owned non-modal drawer. Content realization starts after two animation
+ * frames and remains mounted after the first open. Experimental: see
+ * docs/api_to_audit.md.
+ */
+export interface ExperimentalResponsiveDrawerProps {
+  open: boolean;
+  onOpenChange(open: boolean): void;
+  title: string;
+  children: ReactNode;
+  contentClassName?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -2039,5 +2058,10 @@ export interface PluginSdkApp {
    * docs/api_to_audit.md.
    */
   experimental_Diff: ComponentType<DiffProps>;
+  /**
+   * Persistent non-modal responsive drawer; no inert or aria-hidden is applied
+   * to the app root. Experimental: see docs/api_to_audit.md.
+   */
+  experimental_ResponsiveDrawer: ComponentType<ExperimentalResponsiveDrawerProps>;
   useComposerView(): ComposerView;
 }

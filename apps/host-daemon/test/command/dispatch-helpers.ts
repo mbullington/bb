@@ -377,6 +377,9 @@ export function createFakeRuntime() {
       providerSessionsByThreadId.delete(args.threadId);
       return { providerCheckpointId: null };
     },
+    async applyExtensionAction() {
+      return { applied: true };
+    },
     async clearThreadGoal() {
       return { cleared: true };
     },

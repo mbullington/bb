@@ -288,6 +288,35 @@ maintenance prunes superseded snapshots. Pi emits `null` when a live SDK
 session stops or is replaced, so app reload restores only the current session's
 state.
 
+The optional `extension/action` request is the reverse path for interactive
+state. Core carries only `{ threadId, providerThreadId, extensionKind, action }`;
+the provider declaration validates `action` before the server sends it, and the
+bridge translates it. Requests are never retried because input may not be
+idempotent. Pi uses this path for its constrained `ctx.ui.custom()` fallback:
+
+- resize is 1–300 columns by 1–120 rows;
+- each input action is at most 4 KiB of UTF-8, and the app accepts at most
+  64 KiB per paste/send before splitting on Unicode code-point boundaries;
+- output keeps the latest 256 lines, limits each line to 4 KiB, and keeps at
+  most 8 KiB of ANSI text in the persisted snapshot;
+- app reload replays that latest snapshot, then a realized drawer sends its
+  current size; reconnect performs zero automatic action retries, so failed
+  input is displayed and only fresh user input or resize is sent;
+- input chunks are dispatched serially and stop at the first rejected or
+  failed action;
+- `done()`, explicit cancel, thread stop, extension reload, and session
+  replacement synchronously dispose the component and clear the terminal
+  snapshot; thread stop's existing graceful Pi close remains capped at four
+  seconds. A random per-surface id rejects late actions instead of delivering
+  them to a replacement session.
+
+This is component rendering with ANSI text as the portable fallback. The fake
+Pi TUI exposes viewport dimensions and `requestRender`; it does not attach a
+process terminal, execute a shell, or provide unrestricted host-terminal APIs.
+The app uses the persistent non-modal responsive drawer, defers terminal
+content for two animation frames, retains it after first open, and never applies
+`inert` or `aria-hidden` to the app root.
+
 ## Identifiers
 
 Three identifier families, three owners:

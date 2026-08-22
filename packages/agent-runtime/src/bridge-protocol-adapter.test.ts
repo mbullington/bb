@@ -150,6 +150,28 @@ describe("handshake gating", () => {
     ).toMatchObject({ kind: "noop" });
   });
 
+  it("forwards opaque provider extension actions without interpreting them", () => {
+    const adapter = makeAdapter();
+    expect(
+      adapter.buildCommandPlan({
+        type: "extension/action",
+        threadId: "thr_1",
+        providerThreadId: "p_1",
+        extensionKind: "provider-pi/extension-ui",
+        action: { type: "cancel", surfaceId: "surface-1" },
+      }),
+    ).toEqual({
+      kind: "request",
+      method: "extension/action",
+      params: {
+        threadId: "thr_1",
+        providerThreadId: "p_1",
+        extensionKind: "provider-pi/extension-ui",
+        action: { type: "cancel", surfaceId: "surface-1" },
+      },
+    });
+  });
+
   it("moves approval policy ownership per the handshake", () => {
     const adapter = makeAdapter();
     expect(adapter.approvalEnforcedBy).toBe("runtime");

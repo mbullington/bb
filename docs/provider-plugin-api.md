@@ -43,37 +43,39 @@ own settings that produce registrations at runtime.
 
 ```ts
 bb.providers.register({
-  id: "claude-code",             // flat; first registration wins; no reservation
+  id: "claude-code", // flat; first registration wins; no reservation
   displayName: "Claude Code",
-  family: undefined,             // optional grouping; replaces the acp- prefix
+  family: undefined, // optional grouping; replaces the acp- prefix
   icon: { asset: "./icons/claude.svg" }, // or { glyph: "Zap" }
   strings: {
     signInHint: "Run `claude` on the machine to sign in.",
     expiredHint: "Your Claude session expired. Run `claude`, then reload.",
     installUrl: "https://docs.anthropic.com/claude-code",
-    brandPrefix: "Claude ",      // optional; stripped from model display names
-    planModeCopy: undefined,     // optional; plan-mode banner copy
-    iconTint: undefined,         // optional { light, dark }
+    brandPrefix: "Claude ", // optional; stripped from model display names
+    planModeCopy: undefined, // optional; plan-mode banner copy
+    iconTint: undefined, // optional { light, dark }
   },
   permissionModes: ["accept-edits", "auto", "full"], // closed core enum
-  reasoningLevels: [             // fallback ladder; model/list is precise
+  reasoningLevels: [
+    // fallback ladder; model/list is precise
     { id: "low", label: "Low" },
     { id: "high", label: "High" },
   ],
-  serviceTiers: undefined,       // optional; open list, model/list is precise
-  fork: "checkpoint",            // "none" | "tip" | "checkpoint"
+  serviceTiers: undefined, // optional; open list, model/list is precise
+  fork: "checkpoint", // "none" | "tip" | "checkpoint"
   supportsNativeUserQuestion: true,
   supportsManualCompaction: true,
   maintenance: { health: true, usage: true, installation: true },
   composerActions: [{ kind: "plan" }], // or { name, trigger, description }
-  extensionKinds: {},            // "<name>": { item?: Schema, state?: Schema }
-  models: { fallback: [] },      // cold-cache placeholder only
+  extensionKinds: {}, // "<name>": { item?, state?, experimental_action? }
+  models: { fallback: [] }, // cold-cache placeholder only
   env: { passthrough: ["BB_CLAUDE_CODE_EXECUTABLE"] },
-  deriveProviderOptions(ctx) {   // called on every command
+  deriveProviderOptions(ctx) {
+    // called on every command
     // ctx: { threadId, projectId, model, permissionMode, promptMode?, settings }
-    return {};                   // opaque JSON handed to this plugin's bridge
+    return {}; // opaque JSON handed to this plugin's bridge
   },
-})
+});
 // => { dispose(): void }
 ```
 
@@ -90,7 +92,11 @@ Rules:
 ## 2. Bridge (plugin `bb.host` artifact, runs on the host)
 
 ```ts
-export const providerBridge = defineProviderBridge({ handleLine, start, onClose })
+export const providerBridge = defineProviderBridge({
+  handleLine,
+  start,
+  onClose,
+});
 ```
 
 One process per provider artifact; the bridge supervises any child processes.
@@ -212,7 +218,7 @@ plugin renders its own extension kinds and the generic `tool` items its
 provider emitted:
 
 ```ts
-app.slots.timelineRenderer({ kind, component })
+app.slots.timelineRenderer({ kind, component });
 // component props: { row, payload, presentation, thread, Original }
 ```
 

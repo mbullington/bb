@@ -17,6 +17,7 @@ import {
 import type { ImageContent } from "@earendil-works/pi-ai";
 import { getBridgeRecorder } from "@bb/provider-bridge-protocol/bridge-kit";
 import { createConfiguredPiServices } from "./configured-services.js";
+import type { PiExtensionTerminalAction } from "./terminal-extension-ui.js";
 import {
   createPiExtensionUIContext,
   type PiExtensionInteractionRequester,
@@ -363,6 +364,7 @@ export class PiSdkSession {
         extensionInteractions?.cancel(
           "Pi extensions reloaded while awaiting user interaction",
         );
+        extensionState.clear();
         await session.reload();
       },
     };
@@ -508,6 +510,10 @@ export class PiSdkSession {
       this.isProcessing = false;
       this.isCompacting = false;
     }
+  }
+
+  applyExtensionAction(action: PiExtensionTerminalAction): boolean {
+    return this.extensionState?.applyTerminalAction(action) ?? false;
   }
 
   clearExtensionState(): void {

@@ -18,6 +18,7 @@ import type { HostDaemonAcpLaunchSpec } from "@bb/host-daemon-contract";
 import type { AdapterCommand } from "./provider-adapter.js";
 import {
   BRIDGE_JSON_RPC_ERRORS,
+  experimental_extensionActionResultSchema,
   experimental_providerCommandListResultSchema,
   experimental_providerHealthResultSchema,
   experimental_providerInstallationRunResultSchema,
@@ -327,10 +328,7 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
   let nextRequestId = 1;
   const threadIdentityRegistry = new RuntimeThreadIdentityRegistry();
   const threadRuntimeConfigs = new Map<string, ThreadRuntimeConfig>();
-  const interactiveRequestAbortControllers = new Map<
-    string,
-    AbortController
-  >();
+  const interactiveRequestAbortControllers = new Map<string, AbortController>();
   const codexThreadsRequiringAccountRestart = new Set<string>();
   const idleProviderSessionSinceMsByThreadId = new Map<string, number>();
   // Accepted turn dispatches awaiting the provider's turn/started. The
@@ -2154,6 +2152,34 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
           return {
             providerCheckpointId: result.providerCheckpointId ?? null,
           };
+        },
+      });
+    },
+
+    async applyExtensionAction({ threadId, extensionKind, action }) {
+      return runThreadOperation({
+        threadId,
+        work: async () => {
+          const providerId =
+            threadIdentityRegistry.resolveProviderForThread(threadId);
+          const proc = requireProviderProcessForThread(threadId);
+          const command: AdapterCommand = {
+            type: "extension/action",
+            threadId,
+            providerThreadId: requireProviderThreadId(threadId),
+            extensionKind,
+            action,
+          };
+          const plan = requireProviderRequestPlan({
+            commandType: command.type,
+            plan: proc.adapter.buildCommandPlan(command),
+            providerId,
+          });
+          return sendCommand({
+            proc,
+            message: plan,
+            resultSchema: experimental_extensionActionResultSchema,
+          });
         },
       });
     },

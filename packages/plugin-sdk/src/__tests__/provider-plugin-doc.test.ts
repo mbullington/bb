@@ -96,9 +96,9 @@ const REGISTRATION_FIELDS = {
 } as const satisfies Record<string, DeclarationPath | Gap>;
 
 type DeclarationGapKeys = {
-  [K in keyof typeof REGISTRATION_FIELDS]: (typeof REGISTRATION_FIELDS)[K] extends Gap
-    ? K
-    : never;
+  [
+    K in keyof typeof REGISTRATION_FIELDS
+  ]: (typeof REGISTRATION_FIELDS)[K] extends Gap ? K : never;
 }[keyof typeof REGISTRATION_FIELDS];
 type DeclarationGapsNotLanded = Extract<
   DeclarationGapKeys,
@@ -304,14 +304,14 @@ describe("guardrail G10: docs/provider-plugin-api.md matches the contract", () =
     const headings = blocks.map((block) => block.split("\n")[0]?.trim());
     expect(headings).toEqual([
       "bb.providers.register({",
-      "export const providerBridge = defineProviderBridge({ handleLine, start, onClose })",
+      "export const providerBridge = defineProviderBridge({",
       "{",
       "{ model, serviceTier?, reasoningLevel, promptMode?, instructions,",
       "// provider/recovery",
       "{ childRef: string, label: string, status: ItemStatus,",
       "presentation: {",
       "TimelineRow { kind: string, payload, presentation }",
-      "app.slots.timelineRenderer({ kind, component })",
+      "app.slots.timelineRenderer({ kind, component });",
     ]);
   });
 

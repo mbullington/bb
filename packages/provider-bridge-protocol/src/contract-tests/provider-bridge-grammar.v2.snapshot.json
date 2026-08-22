@@ -297,6 +297,7 @@
   },
   "requestMethods": [
     "command/list",
+    "extension/action",
     "initialize",
     "model/list",
     "provider/health",

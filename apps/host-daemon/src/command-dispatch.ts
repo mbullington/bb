@@ -354,6 +354,22 @@ const commandHandlers: CommandHandlerMap = {
       release();
     }
   },
+  "thread.extension-state.action": async (command, options) => {
+    const entry = await options.runtimeManager.getOrAwait(
+      command.environmentId,
+    );
+    if (!entry) {
+      throw new ExpectedCommandDispatchError(
+        "unknown_environment",
+        `No runtime exists for environment ${command.environmentId}`,
+      );
+    }
+    return entry.runtime.applyExtensionAction({
+      threadId: command.threadId,
+      extensionKind: command.extensionKind,
+      action: command.action,
+    });
+  },
   "thread.stop": async (command, options) => {
     // Release before the target runtime lookup. A moved thread often has no
     // runtime in its new environment yet, and the old owner must still stop.

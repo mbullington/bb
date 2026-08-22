@@ -279,6 +279,7 @@ const FRONTEND_SLOT_PROP_FIELDS = {
     "payload",
     "sourceSeq",
     "placement",
+    "experimental_dispatchAction",
   ],
 } as const satisfies {
   [S in keyof SlotPropsByName]: readonly (keyof SlotPropsByName[S])[];

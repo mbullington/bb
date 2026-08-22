@@ -1902,11 +1902,15 @@ openWorkspaceFile }` — register a leaf
   Registration: `{ name, component }`; `name` is the local `[a-z0-9-]+` name
   from this plugin's provider declaration, not the namespaced wire kind. The
   component receives `{ threadId, providerId, kind, payload, sourceSeq,
-placement }`. `placement` is `"aboveEditor" | "belowEditor"`; return null
-  on the side where the state has nothing to show. The host resolves
-  `<pluginId>/<name>` and never passes another plugin's payload. Validate or
-  narrow `payload` immediately, keep provider-specific rendering here, and use
-  `sourceSeq` only when an effect must distinguish updates with equal payloads.
+placement, experimental_dispatchAction }`. `placement` is `"aboveEditor" |
+"belowEditor"`; return null on the side where the state has nothing to show.
+  The host resolves `<pluginId>/<name>` and never passes another plugin's
+  payload. Validate or narrow `payload` immediately, keep provider-specific
+  rendering here, and use `sourceSeq` only when an effect must distinguish
+  updates with equal payloads. A kind that declares an
+  `experimental_action` Standard Schema can call
+  `experimental_dispatchAction(action)`; actions target only the current
+  session and are never retried automatically.
 
 Host components:
 
@@ -2010,6 +2014,11 @@ routing?, allowProviderChange?, align?, disabled?, className? }`, where `routing
   drives language detection, `overflow` is `"scroll"` (default) or `"wrap"`,
   and `highlightedLines` is a 1-based inclusive `{ start, end }` (default
   null). bb owns syntax highlighting, gutters, and the live code theme.
+- `experimental_ResponsiveDrawer` — bb's persistent non-modal bottom drawer.
+  Props: `{ open, onOpenChange, title, children, contentClassName? }`. It starts
+  its transform before realizing content, retains content after first open,
+  and never applies `inert` or `aria-hidden` to the app root. Alias it to an
+  uppercase name in JSX.
 - `experimental_Diff` — bb's diff viewer. Props:
   `{ patch, path, view?, overflow?, showLineNumbers?, experimental_fullFileContents?,
 className? }` —

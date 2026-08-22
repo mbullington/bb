@@ -370,9 +370,7 @@ function normalizeProviderBridgeOptions(
       return current;
     }
     if (typeof current !== "object") {
-      throw new Error(
-        `provider "${providerId}" ${label}${path} must be JSON`,
-      );
+      throw new Error(`provider "${providerId}" ${label}${path} must be JSON`);
     }
     if (active.has(current)) {
       throw new Error(
@@ -413,9 +411,7 @@ function normalizeProviderBridgeOptions(
     Array.isArray(normalized) ||
     typeof normalized !== "object"
   ) {
-    throw new Error(
-      `provider "${providerId}" ${label} must be an object`,
-    );
+    throw new Error(`provider "${providerId}" ${label} must be an object`);
   }
   if (
     Buffer.byteLength(JSON.stringify(normalized), "utf8") >
@@ -596,14 +592,15 @@ function validateProviderExtensionKinds(
       Array.isArray(declaration)
     ) {
       throw new Error(
-        `provider "${providerId}" experimental_extensionKinds.${name} must be { item?, state? }`,
+        `provider "${providerId}" experimental_extensionKinds.${name} must be { item?, state?, experimental_action? }`,
       );
     }
     const item = Reflect.get(declaration, "item");
     const state = Reflect.get(declaration, "state");
-    if (item === undefined && state === undefined) {
+    const action = Reflect.get(declaration, "experimental_action");
+    if (item === undefined && state === undefined && action === undefined) {
       throw new Error(
-        `provider "${providerId}" experimental_extensionKinds.${name} must declare an item schema, a state schema, or both`,
+        `provider "${providerId}" experimental_extensionKinds.${name} must declare an item schema, a state schema, or an experimental action schema`,
       );
     }
     if (item !== undefined && !isStandardSchema(item)) {
@@ -616,9 +613,15 @@ function validateProviderExtensionKinds(
         `provider "${providerId}" experimental_extensionKinds.${name}.state must be a Standard Schema v1 validator`,
       );
     }
+    if (action !== undefined && !isStandardSchema(action)) {
+      throw new Error(
+        `provider "${providerId}" experimental_extensionKinds.${name}.experimental_action must be a Standard Schema v1 validator`,
+      );
+    }
     normalized[name] = Object.freeze({
       ...(item === undefined ? {} : { item }),
       ...(state === undefined ? {} : { state }),
+      ...(action === undefined ? {} : { experimental_action: action }),
     });
   }
   return Object.freeze(normalized);
@@ -687,109 +690,111 @@ function validateProviderFallbackModels(
   }
   const seen = new Set<string>();
   let defaults = 0;
-  const normalized = fallback.map((entry, index): PluginProviderFallbackModel => {
-    const field = `experimental_models.fallback[${index}]`;
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
-      throw new Error(`provider "${providerId}" ${field} must be an object`);
-    }
-    const record: Record<string, unknown> = Object.fromEntries(
-      Object.entries(entry),
-    );
-    const id = requireNonBlankString({
-      providerId,
-      field: `${field}.id`,
-      value: record.id,
-    });
-    if (seen.has(id)) {
-      throw new Error(
-        `provider "${providerId}" experimental_models.fallback id ${JSON.stringify(id)} is duplicated`,
+  const normalized = fallback.map(
+    (entry, index): PluginProviderFallbackModel => {
+      const field = `experimental_models.fallback[${index}]`;
+      if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+        throw new Error(`provider "${providerId}" ${field} must be an object`);
+      }
+      const record: Record<string, unknown> = Object.fromEntries(
+        Object.entries(entry),
       );
-    }
-    seen.add(id);
-    const displayName = requireNonBlankString({
-      providerId,
-      field: `${field}.displayName`,
-      value: record.displayName,
-    });
-    const description = requireNonBlankString({
-      providerId,
-      field: `${field}.description`,
-      value: record.description,
-    });
-    const efforts = record.supportedReasoningEfforts;
-    if (!Array.isArray(efforts) || efforts.length === 0) {
-      throw new Error(
-        `provider "${providerId}" ${field}.supportedReasoningEfforts must be a non-empty array`,
+      const id = requireNonBlankString({
+        providerId,
+        field: `${field}.id`,
+        value: record.id,
+      });
+      if (seen.has(id)) {
+        throw new Error(
+          `provider "${providerId}" experimental_models.fallback id ${JSON.stringify(id)} is duplicated`,
+        );
+      }
+      seen.add(id);
+      const displayName = requireNonBlankString({
+        providerId,
+        field: `${field}.displayName`,
+        value: record.displayName,
+      });
+      const description = requireNonBlankString({
+        providerId,
+        field: `${field}.description`,
+        value: record.description,
+      });
+      const efforts = record.supportedReasoningEfforts;
+      if (!Array.isArray(efforts) || efforts.length === 0) {
+        throw new Error(
+          `provider "${providerId}" ${field}.supportedReasoningEfforts must be a non-empty array`,
+        );
+      }
+      const levels = new Set<PluginProviderReasoningLevel>();
+      const supportedReasoningEfforts = efforts.map(
+        (
+          effort,
+          effortIndex,
+        ): PluginProviderFallbackModel["supportedReasoningEfforts"][number] => {
+          if (
+            typeof effort !== "object" ||
+            effort === null ||
+            Array.isArray(effort)
+          ) {
+            throw new Error(
+              `provider "${providerId}" ${field}.supportedReasoningEfforts[${effortIndex}] must be { reasoningEffort, description }`,
+            );
+          }
+          const reasoningEffort = Reflect.get(effort, "reasoningEffort");
+          if (
+            typeof reasoningEffort !== "string" ||
+            !(
+              PLUGIN_PROVIDER_REASONING_LEVEL_VALUES as readonly string[]
+            ).includes(reasoningEffort)
+          ) {
+            throw new Error(
+              `provider "${providerId}" ${field}.supportedReasoningEfforts[${effortIndex}].reasoningEffort must be one of ${PLUGIN_PROVIDER_REASONING_LEVEL_VALUES.join(", ")}`,
+            );
+          }
+          const level = reasoningEffort as PluginProviderReasoningLevel;
+          if (levels.has(level)) {
+            throw new Error(
+              `provider "${providerId}" ${field}.supportedReasoningEfforts repeats ${JSON.stringify(level)}`,
+            );
+          }
+          levels.add(level);
+          return Object.freeze({
+            reasoningEffort: level,
+            description: requireNonBlankString({
+              providerId,
+              field: `${field}.supportedReasoningEfforts[${effortIndex}].description`,
+              value: Reflect.get(effort, "description"),
+            }),
+          });
+        },
       );
-    }
-    const levels = new Set<PluginProviderReasoningLevel>();
-    const supportedReasoningEfforts = efforts.map(
-      (
-        effort,
-        effortIndex,
-      ): PluginProviderFallbackModel["supportedReasoningEfforts"][number] => {
-        if (
-          typeof effort !== "object" ||
-          effort === null ||
-          Array.isArray(effort)
-        ) {
-          throw new Error(
-            `provider "${providerId}" ${field}.supportedReasoningEfforts[${effortIndex}] must be { reasoningEffort, description }`,
-          );
-        }
-        const reasoningEffort = Reflect.get(effort, "reasoningEffort");
-        if (
-          typeof reasoningEffort !== "string" ||
-          !(PLUGIN_PROVIDER_REASONING_LEVEL_VALUES as readonly string[]).includes(
-            reasoningEffort,
-          )
-        ) {
-          throw new Error(
-            `provider "${providerId}" ${field}.supportedReasoningEfforts[${effortIndex}].reasoningEffort must be one of ${PLUGIN_PROVIDER_REASONING_LEVEL_VALUES.join(", ")}`,
-          );
-        }
-        const level = reasoningEffort as PluginProviderReasoningLevel;
-        if (levels.has(level)) {
-          throw new Error(
-            `provider "${providerId}" ${field}.supportedReasoningEfforts repeats ${JSON.stringify(level)}`,
-          );
-        }
-        levels.add(level);
-        return Object.freeze({
-          reasoningEffort: level,
-          description: requireNonBlankString({
-            providerId,
-            field: `${field}.supportedReasoningEfforts[${effortIndex}].description`,
-            value: Reflect.get(effort, "description"),
-          }),
-        });
-      },
-    );
-    const defaultReasoningEffort = record.defaultReasoningEffort;
-    if (
-      typeof defaultReasoningEffort !== "string" ||
-      !levels.has(defaultReasoningEffort as PluginProviderReasoningLevel)
-    ) {
-      throw new Error(
-        `provider "${providerId}" ${field}.defaultReasoningEffort must be one of its supportedReasoningEfforts`,
-      );
-    }
-    if (typeof record.isDefault !== "boolean") {
-      throw new Error(
-        `provider "${providerId}" ${field}.isDefault must be a boolean`,
-      );
-    }
-    if (record.isDefault) defaults += 1;
-    return Object.freeze({
-      id,
-      displayName,
-      description,
-      supportedReasoningEfforts: Object.freeze(supportedReasoningEfforts),
-      defaultReasoningEffort:
-        defaultReasoningEffort as PluginProviderReasoningLevel,
-      isDefault: record.isDefault,
-    });
-  });
+      const defaultReasoningEffort = record.defaultReasoningEffort;
+      if (
+        typeof defaultReasoningEffort !== "string" ||
+        !levels.has(defaultReasoningEffort as PluginProviderReasoningLevel)
+      ) {
+        throw new Error(
+          `provider "${providerId}" ${field}.defaultReasoningEffort must be one of its supportedReasoningEfforts`,
+        );
+      }
+      if (typeof record.isDefault !== "boolean") {
+        throw new Error(
+          `provider "${providerId}" ${field}.isDefault must be a boolean`,
+        );
+      }
+      if (record.isDefault) defaults += 1;
+      return Object.freeze({
+        id,
+        displayName,
+        description,
+        supportedReasoningEfforts: Object.freeze(supportedReasoningEfforts),
+        defaultReasoningEffort:
+          defaultReasoningEffort as PluginProviderReasoningLevel,
+        isDefault: record.isDefault,
+      });
+    },
+  );
   if (normalized.length > 0 && defaults !== 1) {
     throw new Error(
       `provider "${providerId}" experimental_models.fallback must mark exactly one model isDefault (found ${defaults})`,

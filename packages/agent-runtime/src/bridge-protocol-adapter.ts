@@ -530,6 +530,17 @@ export function createBridgeProtocolAdapter(
               ),
             },
           };
+        case "extension/action":
+          return {
+            kind: "request",
+            method: BRIDGE_REQUEST_METHODS.experimentalExtensionAction,
+            params: {
+              threadId: command.threadId,
+              providerThreadId: command.providerThreadId,
+              extensionKind: command.extensionKind,
+              action: command.action,
+            },
+          };
         case "thread/stop":
           return {
             kind: "request",

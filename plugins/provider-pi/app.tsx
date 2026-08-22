@@ -10,11 +10,13 @@ import {
   piExtensionUIStateSchema,
   type PiExtensionUIState,
 } from "./src/extension-state.js";
+import { PiExtensionTerminalSurface } from "./src/terminal-surface.js";
 import "./app.css";
 
 function PiExtensionState({
   payload,
   placement,
+  experimental_dispatchAction,
 }: ExperimentalProviderExtensionStateProps) {
   const composer = useComposer();
   const composerView = useComposerView();
@@ -58,8 +60,9 @@ function PiExtensionState({
       state.statuses.length > 0 ||
       showWorkingMessage ||
       state.title !== null);
+  const showTerminal = placement === "belowEditor" && state.terminal !== null;
 
-  if (!showMetadata && widgets.length === 0) return null;
+  if (!showMetadata && widgets.length === 0 && !showTerminal) return null;
 
   return (
     <div className="pi-extension-state" data-pi-extension-placement={placement}>
@@ -98,6 +101,13 @@ function PiExtensionState({
           ))}
         </div>
       ))}
+      {showTerminal ? (
+        <PiExtensionTerminalSurface
+          key={state.terminal?.id}
+          state={state}
+          dispatchAction={experimental_dispatchAction}
+        />
+      ) : null}
     </div>
   );
 }

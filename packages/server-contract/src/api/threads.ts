@@ -808,6 +808,23 @@ export type TimelineTurnSummaryDetailsResponse = z.infer<
   typeof timelineTurnSummaryDetailsResponseSchema
 >;
 
+export const experimental_extensionStateActionRequestSchema = z
+  .object({
+    kind: extensionKindSchema,
+    action: jsonValueSchema,
+  })
+  .strict();
+export type ExperimentalExtensionStateActionRequest = z.infer<
+  typeof experimental_extensionStateActionRequestSchema
+>;
+
+export const experimental_extensionStateActionResponseSchema = z
+  .object({ applied: z.boolean() })
+  .strict();
+export type ExperimentalExtensionStateActionResponse = z.infer<
+  typeof experimental_extensionStateActionResponseSchema
+>;
+
 const THREAD_TIMELINE_EXTENSION_STATE_MAX = 32;
 
 export const threadTimelineExtensionStateSchema = z

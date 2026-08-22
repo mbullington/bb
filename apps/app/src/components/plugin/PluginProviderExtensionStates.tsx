@@ -1,5 +1,6 @@
 import type { ThreadTimelineExtensionState } from "@bb/server-contract";
 import { usePluginSlots } from "@/lib/plugin-slots";
+import { sdk } from "@/lib/sdk";
 import { PluginSlotMount } from "./PluginSlotMount";
 
 interface PluginProviderExtensionStatesProps {
@@ -39,6 +40,13 @@ export function PluginProviderExtensionStates({
           payload={state.payload}
           sourceSeq={state.sourceSeq}
           placement={placement}
+          experimental_dispatchAction={(action) =>
+            sdk.threads.experimental_applyExtensionStateAction({
+              threadId,
+              kind: state.kind,
+              action,
+            })
+          }
         />
       </PluginSlotMount>,
     ];

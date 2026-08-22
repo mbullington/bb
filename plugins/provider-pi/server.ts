@@ -1,6 +1,7 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
 import {
   PI_EXTENSION_UI_STATE_NAME,
+  piExtensionTerminalActionSchema,
   piExtensionUIStateUpdateSchema,
 } from "./src/extension-state.js";
 
@@ -45,6 +46,7 @@ export default function plugin(bb: BbPluginApi) {
     experimental_extensionKinds: {
       [PI_EXTENSION_UI_STATE_NAME]: {
         state: piExtensionUIStateUpdateSchema,
+        experimental_action: piExtensionTerminalActionSchema,
       },
     },
   });

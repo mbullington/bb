@@ -48,7 +48,11 @@ describe("provider declaration target-state fields", () => {
           { id: "high", label: "High" },
         ],
         experimental_extensionKinds: {
-          goal: { item: goalSchema, state: goalSchema },
+          goal: {
+            item: goalSchema,
+            state: goalSchema,
+            experimental_action: goalSchema,
+          },
           "permission-profile": { item: goalSchema },
         },
       }),
@@ -74,6 +78,9 @@ describe("provider declaration target-state fields", () => {
     expect(normalized.experimental_extensionKinds?.goal?.state).toBe(
       goalSchema,
     );
+    expect(
+      normalized.experimental_extensionKinds?.goal?.experimental_action,
+    ).toBe(goalSchema);
     expect(Object.isFrozen(normalized.experimental_strings)).toBe(true);
     expect(Object.isFrozen(normalized.experimental_serviceTiers)).toBe(true);
   });
@@ -131,7 +138,7 @@ describe("provider declaration target-state fields", () => {
       validatePluginProviderDeclaration(
         declaration({ experimental_extensionKinds: { goal: {} } }),
       ),
-    ).toThrow(/item schema, a state schema, or both/u);
+    ).toThrow(/item schema, a state schema, or an experimental action schema/u);
     expect(() =>
       validatePluginProviderDeclaration(
         declaration({

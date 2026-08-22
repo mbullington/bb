@@ -5,6 +5,7 @@ import {
   availableModelSchema,
   discoveredWorkspacePropertiesSchema,
   dynamicToolSchema,
+  extensionKindSchema,
   instructionModeSchema,
   pendingInteractionResolutionSchema,
   permissionModeSchema,
@@ -469,6 +470,15 @@ export const threadStopCommandSchema = hostDaemonThreadTargetSchema
     intent: threadStopIntentSchema,
   })
   .strict();
+
+export const threadExtensionStateActionCommandSchema =
+  hostDaemonThreadTargetSchema
+    .extend({
+      type: z.literal("thread.extension-state.action"),
+      extensionKind: extensionKindSchema,
+      action: jsonValueSchema,
+    })
+    .strict();
 
 const threadGoalClearCommandSchema = hostDaemonThreadTargetSchema
   .extend({
@@ -1708,6 +1718,15 @@ export const hostDaemonCommandRegistry = {
     flushEventsBeforeResult: true,
     envLane: null,
   }),
+  "thread.extension-state.action": defineHostDaemonCommandDescriptor({
+    type: "thread.extension-state.action",
+    schema: threadExtensionStateActionCommandSchema,
+    resultSchema: z.object({ applied: z.boolean() }).strict(),
+    transport: "settled",
+    retryable: false,
+    flushEventsBeforeResult: true,
+    envLane: null,
+  }),
   "thread.goal.clear": defineHostDaemonCommandDescriptor({
     type: "thread.goal.clear",
     schema: threadGoalClearCommandSchema,
@@ -2200,7 +2219,9 @@ type HostDaemonRetryableOnlineRpcCommandSchema =
 type HostDaemonResultSchemaMapForTransport<
   Transport extends HostDaemonCommandTransport,
 > = {
-  [Descriptor in HostDaemonCommandDescriptorForTransport<Transport> as Descriptor["type"]]: Descriptor["resultSchema"];
+  [
+    Descriptor in HostDaemonCommandDescriptorForTransport<Transport> as Descriptor["type"]
+  ]: Descriptor["resultSchema"];
 };
 
 type HostDaemonCommandResultSchemaMap =

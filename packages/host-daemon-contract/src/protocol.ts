@@ -1,3 +1,8 @@
+// Version 157 adds `thread.extension-state.action`, the generic server-to-daemon
+// command that forwards one plugin-validated action to the current provider
+// session. Older daemons do not recognize the command, so enrolled machines
+// must update before a Pi terminal surface can resize, receive input, or cancel.
+//
 // Version 156 carries persisted Pi extension UI snapshots through the existing
 // `thread/extensionState/updated` event and adds `experimental_prefill` to a
 // verbatim user question for Pi's multi-line editor. An older daemon strips the
@@ -178,7 +183,7 @@
 //
 // The version mismatch is what triggers the enrolled daemon's automatic update
 // instead of an `invalid-message` reconnect loop.
-export const HOST_DAEMON_PROTOCOL_VERSION = 156 as const;
+export const HOST_DAEMON_PROTOCOL_VERSION = 157 as const;
 
 /**
  * Absolute ceiling for any executable artifact delivered to a host daemon —

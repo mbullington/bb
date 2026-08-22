@@ -65,6 +65,9 @@ function makeRuntime(args: MakeRuntimeArgs): AgentRuntime {
     async stopThread() {
       return { providerCheckpointId: null };
     },
+    async applyExtensionAction() {
+      return { applied: true };
+    },
     async clearThreadGoal() {
       return { cleared: true };
     },

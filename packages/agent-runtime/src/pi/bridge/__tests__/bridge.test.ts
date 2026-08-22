@@ -716,6 +716,16 @@ describe("pi bridge", () => {
       expect(piExtensionStatePayloads(bridge.messages).at(-1)).toMatchObject({
         statuses: [{ key: "owner", text: "current session" }],
       });
+
+      bridge.sendRequest(112, "thread/stop", {
+        ...threadRef("thread-extension-state-owner"),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toBeNull();
+      currentSession.finishAbort();
+      await bridge.waitForResponse(112);
     } finally {
       bridge.restore();
     }

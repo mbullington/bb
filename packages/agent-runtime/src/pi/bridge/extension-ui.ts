@@ -88,6 +88,9 @@ export function createPiExtensionUIContext(
 
   return {
     ...base,
+    custom(factory) {
+      return state.ui.custom(factory);
+    },
     notify(message, level) {
       state.ui.notify(message, level);
     },

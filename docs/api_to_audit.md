@@ -547,20 +547,37 @@ plugin-id prefix.
    (`memoryEnabled`, `subagentsDisabled`, `workflowsDisabled`) before plugins
    outside this repo start reading them.
 
-## Provider extension-state rendering (`app.slots.experimental_providerExtensionState`, `ExperimentalProviderExtensionStateRegistration`, `ExperimentalProviderExtensionStateProps`)
+## Provider extension-state rendering and actions (`app.slots.experimental_providerExtensionState`, `ExperimentalProviderExtensionStateRegistration`, `ExperimentalProviderExtensionStateProps.experimental_dispatchAction`, `PluginProviderExtensionKindDeclaration.experimental_action`, `ThreadsArea.experimental_applyExtensionStateAction`)
 
 **What it does.** A provider plugin registers a renderer for one local state
 kind. The host resolves the persisted namespaced kind through the owning plugin
 id and mounts that renderer above and below the active thread composer with the
 latest validated payload, source sequence, thread, provider, and placement.
-The host never interprets provider payloads; `provider-pi` owns its status,
-widget, notification, working-message, title, and editor projection.
+The renderer's `experimental_dispatchAction` callback sends a non-retried JSON
+action only to that same namespaced kind in the thread's current provider
+session; the backend declaration's `experimental_action` Standard Schema
+validates it before dispatch. The host never interprets provider payloads or
+actions; `provider-pi` owns their translation and rendering.
 
 **Audit before stabilizing.** Confirm that the two composer placements cover
 provider state that is not transcript content, that mounting one component at
 both placements is preferable to separate renderer members, and that title and
 editor side effects belong in the renderer rather than a narrower host action
-surface. Confirm mobile's declarative fallback before dropping the prefix.
+surface. Audit whether `{ applied: boolean }` is enough action feedback and
+whether every action should remain non-retryable. Confirm mobile's declarative
+fallback before dropping the prefix.
+
+## Persistent plugin responsive drawer (`experimental_ResponsiveDrawer`, `ExperimentalResponsiveDrawerProps`)
+
+**What it does.** Gives a plugin the host's persistent, non-modal bottom drawer.
+The transform begins before content realization; content mounts after two
+animation frames with a timeout fallback and remains mounted after first open.
+The backdrop and focus stack contain interaction without applying `inert` or
+`aria-hidden` to the app root.
+
+**Audit before stabilizing.** Confirm title-only labeling is sufficient, whether
+plugins need animation-end or realization callbacks, and whether arbitrary
+content-height control should remain a class-name escape hatch.
 
 ## Verbatim interaction editor prefill (`PendingInteractionUserQuestionQuestion.experimental_prefill`)
 

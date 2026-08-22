@@ -31,6 +31,7 @@ import {
   type PluginMessageActionRegistration,
   type PluginMessageDirectiveRegistration,
   type PluginDiffRendererRegistration,
+  type ExperimentalResponsiveDrawerProps,
   type PluginNavPanelRegistration,
   type PluginNewThreadPanelActionRegistration,
   type PluginPendingInteractionRegistration,
@@ -666,6 +667,18 @@ function TestSourceCode({
   );
 }
 
+function TestResponsiveDrawer({
+  open,
+  title,
+  children,
+}: ExperimentalResponsiveDrawerProps) {
+  return open ? (
+    <section aria-label={title} data-testid="plugin-responsive-drawer">
+      {children}
+    </section>
+  ) : null;
+}
+
 /**
  * Stand-in for the host-owned diff viewer: emits the raw patch in a
  * recognizable wrapper carrying the resolved presentation.
@@ -798,6 +811,7 @@ const testPluginSdkApp = {
   experimental_PermissionModePicker: TestPermissionModePicker,
   experimental_SourceCode: TestSourceCode,
   experimental_Diff: TestDiff,
+  experimental_ResponsiveDrawer: TestResponsiveDrawer,
   experimental_useSidebarThreads(): PluginSidebarThreadsState {
     return useSlotEnv("experimental_useSidebarThreads").sidebarThreads;
   },

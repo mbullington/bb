@@ -1,4 +1,10 @@
 import type { ExtensionWidgetOptions } from "@earendil-works/pi-coding-agent";
+import {
+  createPiTerminalExtensionUI,
+  type PiExtensionTerminalAction,
+  type PiExtensionTerminalState,
+  type PiTerminalComponentFactory,
+} from "./terminal-extension-ui.js";
 
 export const PI_EXTENSION_UI_STATE_KIND = "provider-pi/extension-ui";
 
@@ -45,11 +51,14 @@ export type PiExtensionUIState = {
   workingMessage: string | null;
   title: string | null;
   editor: PiExtensionEditorState | null;
+  terminal: PiExtensionTerminalState | null;
 };
 
 export interface PiExtensionStateController {
   clear(): void;
+  applyTerminalAction(action: PiExtensionTerminalAction): boolean;
   ui: {
+    custom<T>(factory: PiTerminalComponentFactory<T>): Promise<T>;
     notify(message: string, level?: "info" | "warning" | "error"): void;
     setEditorText(text: string): void;
     setStatus(key: string, text: string | undefined): void;
@@ -110,6 +119,7 @@ function copyState(state: PiExtensionUIState): PiExtensionUIState {
     workingMessage: state.workingMessage,
     title: state.title,
     editor: state.editor === null ? null : { ...state.editor },
+    terminal: state.terminal === null ? null : { ...state.terminal },
   };
 }
 
@@ -129,12 +139,21 @@ export function createPiExtensionStateController(
     workingMessage: null,
     title: null,
     editor: null,
+    terminal: null,
   };
+  let clearing = false;
 
   const publish = (): void => onChange(copyState(state));
+  const terminal = createPiTerminalExtensionUI((nextTerminal) => {
+    state.terminal = nextTerminal;
+    if (!clearing) publish();
+  });
 
   return {
     clear() {
+      clearing = true;
+      terminal.dispose();
+      clearing = false;
       state = {
         statuses: [],
         widgets: [],
@@ -142,10 +161,17 @@ export function createPiExtensionStateController(
         workingMessage: null,
         title: null,
         editor: null,
+        terminal: null,
       };
       onChange(null);
     },
+    applyTerminalAction(action) {
+      return terminal.apply(action);
+    },
     ui: {
+      custom(factory) {
+        return terminal.custom(factory);
+      },
       notify(message, level = "info") {
         if (!acceptsText(message, PI_EXTENSION_NOTIFICATION_TEXT_MAX_BYTES)) {
           return;

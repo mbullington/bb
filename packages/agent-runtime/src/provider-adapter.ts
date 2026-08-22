@@ -9,8 +9,10 @@
 import type {
   ClientTurnRequestId,
   DynamicTool,
+  ExtensionKind,
   InstructionMode,
   JsonObject,
+  JsonValue,
   PromptInput,
   PromptMode,
   ReasoningLevel,
@@ -136,6 +138,13 @@ export type AdapterCommand =
       inputGroups?: PromptInput[][];
       clientRequestId: ClientTurnRequestId;
       options: ProviderExecutionContext;
+    }
+  | {
+      type: "extension/action";
+      threadId: string;
+      providerThreadId: string;
+      extensionKind: ExtensionKind;
+      action: JsonValue;
     }
   | {
       type: "thread/stop";
