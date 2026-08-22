@@ -5,6 +5,20 @@ entry here (see [AGENTS.md](../AGENTS.md), "Plugin API"). Dropping the prefix
 is the deliberate stabilization step: audit the entry, rename project-wide,
 and delete the entry in the same change.
 
+## Provider session reload (`bb.sdk.threads.experimental_reload`)
+
+**What it does.** Recreates an idle provider session from current startup
+configuration while retaining the provider conversation id. It starts no turn
+and adds no user or assistant timeline message. The operation rejects active
+turns, pending turn starts, background work, queued messages, and pending user
+interactions.
+
+**Audit before stabilizing.** Confirm reload remains one session-replacement
+operation across every provider; verify which idle provider-owned work must
+block replacement; review failure recovery after the old session closes but the
+new session fails to start; and confirm the `{ status: "reloaded" }` result is
+sufficient before dropping the prefix.
+
 ## `experimental_buildBridgeToolCallContent`
 
 **What it does.** Converts a decoded bb tool-call response into the ordered

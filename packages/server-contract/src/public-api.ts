@@ -169,6 +169,7 @@ import type {
   ThreadChildSummaryResponse,
   ExperimentalExtensionStateActionRequest,
   ExperimentalExtensionStateActionResponse,
+  ExperimentalThreadReloadResponse,
   ThreadEventWaitQuery,
   ThreadEventsQuery,
   ThreadSectionMutationResponse,
@@ -1072,6 +1073,12 @@ export const publicApiRoutes = {
       method: "post",
       request: noRequest<PathId>(),
       response: jsonResponse<{ ok: true }>(),
+    }),
+    experimental_reload: defineRoute({
+      path: "/threads/:id/reload",
+      method: "post",
+      request: noRequest<PathId>(),
+      response: jsonResponse<ExperimentalThreadReloadResponse>(),
     }),
     experimental_extensionStateAction: defineRoute({
       path: "/threads/:id/extension-state/action",

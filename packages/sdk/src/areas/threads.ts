@@ -10,12 +10,16 @@ import {
   type ThreadQueuedMessage,
   type ThreadStatus,
 } from "@bb/domain";
-import { threadTabsResponseSchema } from "@bb/server-contract";
+import {
+  experimental_threadReloadResponseSchema,
+  threadTabsResponseSchema,
+} from "@bb/server-contract";
 import type {
   CreateQueuedMessageRequest,
   CreateThreadRequest,
   ExperimentalExtensionStateActionRequest,
   ExperimentalExtensionStateActionResponse,
+  ExperimentalThreadReloadResponse,
   EditMessageRequest,
   EditMessageResponse,
   ForkThreadRequest,
@@ -125,6 +129,7 @@ export type ThreadEditMessageResult = EditMessageResponse;
 export type ThreadStopResult = { ok: true };
 export type ExperimentalThreadExtensionStateActionResult =
   ExperimentalExtensionStateActionResponse;
+export type ExperimentalThreadReloadResult = ExperimentalThreadReloadResponse;
 export type ThreadCompactResult = { ok: true };
 export type ThreadBannerActionResult = { ok: true };
 export type ThreadUnarchiveResult = { ok: true };
@@ -455,6 +460,10 @@ export interface ThreadsArea {
   experimental_applyExtensionStateAction(
     args: ExperimentalThreadExtensionStateActionArgs,
   ): Promise<ExperimentalThreadExtensionStateActionResult>;
+  /** Experimental: recreate an idle provider session from current config. */
+  experimental_reload(
+    args: ThreadStatusArgs,
+  ): Promise<ExperimentalThreadReloadResult>;
   events: ThreadEventsArea;
   fork(args: ThreadForkArgs): Promise<ThreadForkResult>;
   get(args: ThreadGetArgs): Promise<ThreadGetResult>;
@@ -1081,6 +1090,15 @@ export function createThreadsArea(args: CreateSdkAreaArgs): ThreadsArea {
           json: spawnJson(input),
         }),
       );
+    },
+    async experimental_reload(input) {
+      const body = await transport.readJson(
+        transport.api.v1.threads[":id"].reload.$post(
+          { param: { id: input.threadId } },
+          ...signalRequestArgs(input.signal),
+        ),
+      );
+      return experimental_threadReloadResponseSchema.parse(body);
     },
     async experimental_applyExtensionStateAction(input) {
       return transport.readJson(

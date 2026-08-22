@@ -188,7 +188,7 @@
 //
 // The version mismatch is what triggers the enrolled daemon's automatic update
 // instead of an `invalid-message` reconnect loop.
-export const HOST_DAEMON_PROTOCOL_VERSION = 158 as const;
+export const HOST_DAEMON_PROTOCOL_VERSION = 159 as const;
 
 /**
  * Absolute ceiling for any executable artifact delivered to a host daemon —

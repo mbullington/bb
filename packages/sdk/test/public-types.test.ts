@@ -362,6 +362,7 @@ type ExpectedThreadsKey =
   | "editMessage"
   | "events"
   | "experimental_applyExtensionStateAction"
+  | "experimental_reload"
   | "fork"
   | "get"
   | "interactions"

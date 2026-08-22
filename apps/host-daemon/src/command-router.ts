@@ -671,6 +671,14 @@ export class CommandRouter {
           sessionId: `thread:${command.threadId}`,
           threadId: command.threadId,
         });
+      case "thread.reload":
+        return this.createProviderExecutionLane({
+          environmentId: command.environmentId,
+          processMode: "read",
+          providerId: command.providerId,
+          sessionId: `provider-thread:${command.providerThreadId}`,
+          threadId: command.threadId,
+        });
       case "turn.submit":
         return this.createProviderExecutionLane({
           environmentId: command.environmentId,

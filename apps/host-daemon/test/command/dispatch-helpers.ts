@@ -91,6 +91,10 @@ interface FakeRuntimeState {
   ranTurnInput: PromptInput[] | undefined;
   ranTurnText: string | undefined;
   renamedTitle: string | undefined;
+  reloadedDynamicTools: DynamicTool[] | undefined;
+  reloadedInstructions: string | undefined;
+  reloadedProviderThreadId: string | undefined;
+  reloadedThreadId: string | undefined;
   resumedAcpLaunchSpec: HostDaemonAcpLaunchSpec | undefined;
   resumedBridgeLaunch: AgentRuntimeBridgeLaunch | undefined;
   resumedEnvironmentId: string | undefined;
@@ -265,6 +269,10 @@ export function createFakeRuntime() {
     ranTurnInput: undefined,
     ranTurnText: undefined,
     renamedTitle: undefined,
+    reloadedDynamicTools: undefined,
+    reloadedInstructions: undefined,
+    reloadedProviderThreadId: undefined,
+    reloadedThreadId: undefined,
     resumedAcpLaunchSpec: undefined,
     resumedBridgeLaunch: undefined,
     resumedEnvironmentId: undefined,
@@ -356,6 +364,23 @@ export function createFakeRuntime() {
         providerThreadId,
       });
       return { providerThreadId };
+    },
+    async reloadThread(args) {
+      state.reloadedDynamicTools = args.dynamicTools;
+      state.reloadedInstructions = args.instructions;
+      state.reloadedProviderThreadId = args.providerThreadId;
+      state.reloadedThreadId = args.threadId;
+      if (activeTurnsByThreadId.has(args.threadId)) {
+        return { status: "rejected", reason: "active-turn" };
+      }
+      providerSessionsByThreadId.set(args.threadId, {
+        providerId: args.providerId,
+        providerThreadId: args.providerThreadId,
+      });
+      return {
+        status: "reloaded",
+        providerThreadId: args.providerThreadId,
+      };
     },
     async runTurn(args) {
       const firstInput = args.input[0];

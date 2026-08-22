@@ -180,6 +180,7 @@ export function withBridgeLaunch(
     prepareThreadRewind: (args) =>
       runtime.prepareThreadRewind({ bridgeLaunch, ...args }),
     resumeThread: (args) => runtime.resumeThread({ bridgeLaunch, ...args }),
+    reloadThread: (args) => runtime.reloadThread({ bridgeLaunch, ...args }),
     listModels: (args) => runtime.listModels({ bridgeLaunch, ...args }),
     listProviderCommands: (args) =>
       runtime.listProviderCommands({ bridgeLaunch, ...args }),

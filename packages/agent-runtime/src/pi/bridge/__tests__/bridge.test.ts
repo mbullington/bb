@@ -742,6 +742,72 @@ describe("pi bridge", () => {
     }
   });
 
+  it("clears stale Pi interaction and extension state across release and resume", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const staleSession = createControlledPiAgentSession();
+    const currentSession = createControlledPiAgentSession();
+    mockCreateAgentSession
+      .mockResolvedValueOnce({ session: staleSession })
+      .mockResolvedValueOnce({ session: currentSession });
+    const threadId = "thread-release-resume-cleanup";
+
+    try {
+      bridge.sendRequest(113, "thread/start", sessionParams({ threadId }));
+      await bridge.waitForResponse(113);
+      staleSession.extensionUI().setStatus("owner", "stale state");
+      const staleAnswer = staleSession
+        .extensionUI()
+        .input("Stale question")
+        .catch((error: unknown) => error);
+      await bridge.flushWork();
+
+      bridge.sendRequest(114, "thread/stop", {
+        ...threadRef(threadId),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toBeNull();
+      staleSession.finishAbort();
+      await bridge.waitForResponse(114);
+      await expect(staleAnswer).resolves.toBeUndefined();
+      expect(
+        bridge.messages.some(
+          (message) => message.method === "interaction/cancel",
+        ),
+      ).toBe(true);
+
+      bridge.sendRequest(115, "thread/resume", {
+        ...sessionParams({ threadId }),
+        providerThreadId: threadId,
+      });
+      await bridge.waitForResponse(115);
+      const payloadCountAfterResume = piExtensionStatePayloads(
+        bridge.messages,
+      ).length;
+      staleSession.extensionUI().setStatus("owner", "late stale state");
+      expect(piExtensionStatePayloads(bridge.messages)).toHaveLength(
+        payloadCountAfterResume,
+      );
+
+      currentSession.extensionUI().setStatus("owner", "fresh state");
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toMatchObject({
+        statuses: [{ key: "owner", text: "fresh state" }],
+      });
+
+      bridge.sendRequest(116, "thread/stop", {
+        ...threadRef(threadId),
+        activeTurnId: null,
+        intent: "release",
+      });
+      await bridge.flushWork();
+      currentSession.finishAbort();
+      await bridge.waitForResponse(116);
+    } finally {
+      bridge.restore();
+    }
+  });
+
   it("cancels only the concurrent dialog whose signal aborts or timeout expires", async () => {
     const bridge = createBridgeJsonRpcTestHarness(handleLine);
     const piSession = createControlledPiAgentSession();

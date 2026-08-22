@@ -58,6 +58,9 @@ function makeRuntime(args: MakeRuntimeArgs): AgentRuntime {
     async resumeThread() {
       return { providerThreadId: "provider-thread-test" };
     },
+    async reloadThread(args) {
+      return { status: "reloaded", providerThreadId: args.providerThreadId };
+    },
     async runTurn() {},
     async steerTurn() {
       return { status: "steered" };
