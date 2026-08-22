@@ -181,6 +181,8 @@ export function withBridgeLaunch(
       runtime.prepareThreadRewind({ bridgeLaunch, ...args }),
     resumeThread: (args) => runtime.resumeThread({ bridgeLaunch, ...args }),
     listModels: (args) => runtime.listModels({ bridgeLaunch, ...args }),
+    listProviderCommands: (args) =>
+      runtime.listProviderCommands({ bridgeLaunch, ...args }),
   };
 }
 

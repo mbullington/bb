@@ -157,6 +157,17 @@ describe("handshake gating", () => {
     expect(adapter.approvalEnforcedBy).toBe("provider");
   });
 
+  it("routes cwd-bound command discovery with provider context", () => {
+    const adapter = makeAdapter();
+    expect(
+      adapter.buildCommandPlan({ type: "command/list", cwd: "/workspace" }),
+    ).toEqual({
+      kind: "request",
+      method: "command/list",
+      params: { providerId: "fake-bridge", cwd: "/workspace" },
+    });
+  });
+
   it("routes declared sessionless maintenance methods with provider context", () => {
     const adapter = makeAdapter();
     expect(

@@ -18,6 +18,7 @@ import {
   THREAD_DELTA_GRAMMAR_V3,
   THREAD_DELTA_NOTIFICATION_METHOD,
   modelListParamsSchema,
+  experimental_providerCommandListParamsSchema,
   experimental_providerMaintenanceParamsSchema,
   threadDiscardParamsSchema,
   threadForkParamsSchema,
@@ -64,6 +65,7 @@ import {
 } from "./tool-proxy.js";
 import { listPiBridgeModels } from "./model-list.js";
 import { getPiModelRuntime } from "./model-runtime.js";
+import { listPiExtensionCommands } from "./command-list.js";
 import {
   takeOverPiBridgeStdout,
   writePiBridgeProtocol,
@@ -96,6 +98,10 @@ const piCommandSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("model/list"),
     params: modelListParamsSchema,
+  }),
+  z.object({
+    method: z.literal("command/list"),
+    params: experimental_providerCommandListParamsSchema,
   }),
   z.object({
     method: z.literal("provider/health"),
@@ -633,6 +639,16 @@ async function handleRequest(
       // Pi model listing needs no launch spec, only the cwd whose project
       // configuration decides which providers are configured.
       await handleModelList(request.id, request.params);
+      break;
+    case "command/list":
+      if (request.params.providerId !== "pi") {
+        sendResult(request.id, { supported: false });
+        break;
+      }
+      sendResult(request.id, {
+        supported: true,
+        ...(await listPiExtensionCommands({ cwd: request.params.cwd })),
+      });
       break;
     case "provider/health":
       try {

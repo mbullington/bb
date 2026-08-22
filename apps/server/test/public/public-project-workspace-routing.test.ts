@@ -69,7 +69,10 @@ describe("public project workspace routing", () => {
             };
           }
           if (request.command.type === "host.list_commands") {
-            return { ok: true, result: { commands: [primaryCommand] } };
+            return {
+              ok: true,
+              result: { commands: [primaryCommand], diagnostics: [] },
+            };
           }
           if (request.command.type === "host.read_file") {
             return {
@@ -112,7 +115,10 @@ describe("public project workspace routing", () => {
             };
           }
           if (request.command.type === "host.list_commands") {
-            return { ok: true, result: { commands: [remoteCommand] } };
+            return {
+              ok: true,
+              result: { commands: [remoteCommand], diagnostics: [] },
+            };
           }
           if (request.command.type === "host.read_file") {
             return {

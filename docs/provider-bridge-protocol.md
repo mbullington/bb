@@ -96,6 +96,14 @@ fact may only _narrow_ what the provider's declaration advertises (a
 declared fork affordance can turn out unavailable for this agent), never
 widen it.
 
+The optional sessionless `command/list` method loads cwd-bound provider
+resources and returns command metadata plus non-fatal diagnostics. Its explicit
+cwd prevents project resources from leaking across workspaces. Core currently
+uses it for Pi extension commands: the Pi bridge loads extensions under Pi's
+normal project-trust policy, while the daemon retains its static skill scan and
+never imports or initializes Pi extensions. Bridges that do not implement the
+method answer `METHOD_NOT_FOUND`; the runtime treats that as unsupported.
+
 The sessionless `provider/health`, `provider/usage`,
 `provider/installation/status`, and `provider/installation/run` methods are
 different: their support is declared by each provider through
@@ -456,7 +464,7 @@ Claude bridge does this through the Agent SDK's `spawnClaudeCodeProcess`
 seam). Pi runs in-process and records its SDK event boundary instead.
 
 Layout: `<dir>/<threadId>/<direction>.ndjson`, with `_process` for lines that
-belong to no thread (`initialize`, `model/list`, provider health, and the
+belong to no thread (`initialize`, `model/list`, `command/list`, provider health, and the
 children those spawn). The four directions are `runtime→bridge`,
 `bridge→runtime`, `provider→bridge`, and `bridge→provider`. One entry per
 line: `{ "ts", "run", "seq", "dir", "line" }`. `seq` is one counter across

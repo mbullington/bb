@@ -429,6 +429,9 @@ export function createFakeRuntime() {
         selectedOnlyModels: [] satisfies AvailableModel[],
       };
     },
+    async listProviderCommands() {
+      return { supported: false as const };
+    },
     async providerHealth() {
       return { supported: false as const };
     },

@@ -29,6 +29,7 @@ interface RegisterCommandRpcArgs {
   hostId: string;
   sessionId: string;
   commands: HostProviderCommand[];
+  diagnostics?: string[];
   skills?: DiscoveredSkill[];
 }
 
@@ -54,7 +55,13 @@ function registerCommandRpc(
       }
       if (request.command.type === "host.list_commands") {
         stub.requests.push(request);
-        return { ok: true, result: { commands: stub.commands } };
+        return {
+          ok: true,
+          result: {
+            commands: stub.commands,
+            diagnostics: args.diagnostics ?? [],
+          },
+        };
       }
       if (request.command.type === "host.list_skills") {
         stub.skillRequests.push(request);
@@ -502,13 +509,13 @@ describe("public project command typeahead route", () => {
 
       expect(response.status).toBe(200);
       const body = commandListResponseSchema.parse(await readJson(response));
-      expect(body).toEqual({ commands: [] });
+      expect(body).toEqual({ commands: [], diagnostics: [] });
       // No daemon roundtrip for a provider without a command surface.
       expect(stub.requests).toEqual([]);
     });
   });
 
-  it("lists skills for pi via the shared command surface", async () => {
+  it("returns Pi extension commands and diagnostics beside existing skills", async () => {
     await withTestHarness(async (harness) => {
       const { host, session } = seedHostSession(harness.deps, {
         id: "host-commands-pi",
@@ -524,7 +531,19 @@ describe("public project command typeahead route", () => {
       const stub = registerCommandRpc(harness, {
         hostId: host.id,
         sessionId: session.id,
-        commands: [skill("bb-cli", "user", { description: "Use the bb CLI" })],
+        commands: [
+          skill("bb-cli", "user", { description: "Use the bb CLI" }),
+          {
+            name: "project-smoke",
+            source: "command",
+            origin: "project",
+            description: "Project smoke command",
+            argumentHint: null,
+          },
+        ],
+        diagnostics: [
+          'Failed to load Pi extension "/tmp/pi-commands-env/.pi/extensions/broken.ts": syntax error',
+        ],
       });
 
       const response = await harness.app.request(
@@ -536,11 +555,17 @@ describe("public project command typeahead route", () => {
       expect(body.commands.map((command) => command.name)).toEqual([
         "compact",
         "bb-cli",
+        "project-smoke",
       ]);
+      expect(body.diagnostics[0]).toContain("broken.ts");
       expect(stub.requests[0]?.command).toEqual({
         type: "host.list_commands",
         providerId: "pi",
         cwd: "/tmp/pi-commands-env",
+        bridgeLaunch: expect.objectContaining({
+          pluginId: "provider-pi",
+          source: { kind: "daemon-bundled", id: "pi" },
+        }),
       });
     });
   });

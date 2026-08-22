@@ -17,6 +17,7 @@ export type {
   AgentRuntimeSkillRoot,
   EnsureProviderArgs,
   ListModelsArgs,
+  ListProviderCommandsArgs,
   ReapedIdleProviderSession,
   RenameThreadArgs,
   ResumeThreadArgs,

@@ -339,6 +339,18 @@ export function createBridgeProtocolAdapter(
                 : {}),
             },
           };
+        case "command/list":
+          return {
+            kind: "request",
+            method: BRIDGE_REQUEST_METHODS.experimentalProviderCommandList,
+            params: {
+              providerId: options.id,
+              cwd: command.cwd,
+              ...(options.staticProviderOptions !== undefined
+                ? { providerOptions: options.staticProviderOptions }
+                : {}),
+            },
+          };
         case "provider/health":
           return {
             kind: "request",

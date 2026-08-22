@@ -296,6 +296,7 @@
     "retryable": "required"
   },
   "requestMethods": [
+    "command/list",
     "initialize",
     "model/list",
     "provider/health",

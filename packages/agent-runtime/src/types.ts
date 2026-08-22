@@ -17,6 +17,7 @@ import type {
 } from "@bb/domain";
 import type { HostDaemonAcpLaunchSpec } from "@bb/host-daemon-contract";
 import type {
+  ExperimentalProviderCommandListResult,
   ExperimentalProviderHealthResult,
   ExperimentalProviderInstallationRunResult,
   ExperimentalProviderInstallationStatus,
@@ -391,6 +392,13 @@ export interface ListModelsArgs {
   cwd?: string;
 }
 
+export interface ListProviderCommandsArgs {
+  providerId: string;
+  acpLaunchSpec?: HostDaemonAcpLaunchSpec;
+  bridgeLaunch?: AgentRuntimeBridgeLaunch;
+  cwd: string;
+}
+
 interface ProviderMaintenanceArgs {
   providerId: string;
   acpLaunchSpec?: HostDaemonAcpLaunchSpec;
@@ -439,6 +447,10 @@ export interface AgentRuntime {
     models: AvailableModel[];
     selectedOnlyModels: AvailableModel[];
   }>;
+
+  listProviderCommands(
+    args: ListProviderCommandsArgs,
+  ): Promise<ExperimentalProviderCommandListResult>;
 
   providerHealth(
     args: ProviderMaintenanceArgs,

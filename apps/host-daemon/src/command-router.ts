@@ -110,6 +110,7 @@ export interface CommandRouterOptions {
   terminalManager?: CommandDispatchOptions["terminalManager"];
   eventSink: CommandDispatchOptions["eventSink"];
   listModels?: CommandDispatchOptions["listModels"];
+  listProviderCommands?: CommandDispatchOptions["listProviderCommands"];
   providerHealth?: CommandDispatchOptions["providerHealth"];
   providerUsage?: CommandDispatchOptions["providerUsage"];
   providerInstallationStatus?: CommandDispatchOptions["providerInstallationStatus"];
@@ -343,6 +344,7 @@ export class CommandRouter {
       dataDir: this.options.dataDir,
       eventSink: this.options.eventSink,
       listModels: this.options.listModels,
+      listProviderCommands: this.options.listProviderCommands,
       providerHealth: this.options.providerHealth,
       providerUsage: this.options.providerUsage,
       providerInstallationStatus: this.options.providerInstallationStatus,

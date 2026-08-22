@@ -18,6 +18,7 @@ import { bridgeExecutionOptionsSchema } from "./execution-options.js";
 export const BRIDGE_REQUEST_METHODS = {
   initialize: "initialize",
   modelList: "model/list",
+  experimentalProviderCommandList: "command/list",
   experimentalProviderHealth: "provider/health",
   experimentalProviderUsage: "provider/usage",
   experimentalProviderInstallationStatus: "provider/installation/status",

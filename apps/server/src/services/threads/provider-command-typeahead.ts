@@ -39,9 +39,7 @@ export function providerHasCommandSurface(
 ): boolean {
   const registration = registry.get(providerId);
   if (registration) {
-    return providerComposerHasSkillsAction(
-      registration.info.composerActions,
-    );
+    return providerComposerHasSkillsAction(registration.info.composerActions);
   }
   if (isAcpProviderId(providerId)) {
     return providerComposerHasSkillsAction(
@@ -127,6 +125,7 @@ function compareCommands(a: ProviderCommand, b: ProviderCommand): number {
 
 interface BuildCommandListResponseArgs {
   commands: HostProviderCommand[];
+  diagnostics: string[];
   includeBuiltinCompact: boolean;
   skillCatalog: readonly ResolvedSkillCatalogEntry[];
 }
@@ -147,5 +146,6 @@ export function buildCommandListResponse(
       ...args.skillCatalog.map(toSkillCommand),
       ...args.commands.map(toProviderCommand),
     ]).sort(compareCommands),
+    diagnostics: args.diagnostics,
   };
 }

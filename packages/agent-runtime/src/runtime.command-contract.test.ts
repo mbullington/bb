@@ -102,6 +102,18 @@ describe("createAgentRuntime command contracts", () => {
     return { record, runtime };
   }
 
+  it("treats command discovery as unsupported when an older bridge lacks the optional method", async () => {
+    const { runtime } = createContractRuntime();
+
+    try {
+      await expect(
+        runtime.listProviderCommands({ providerId: "fake", cwd: tmpDir }),
+      ).resolves.toEqual({ supported: false });
+    } finally {
+      await runtime.shutdown();
+    }
+  });
+
   it("passes runtime workspace-write roots to the provider as provider options", async () => {
     const additionalWorkspaceWriteRoots = [
       "/repo/.git/worktrees/bb13",

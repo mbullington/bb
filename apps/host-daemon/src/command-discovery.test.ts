@@ -17,6 +17,10 @@ import {
   resolveCommandScanRoots,
   resolveProviderCommandScanRoots,
 } from "./command-handlers/list-commands.js";
+import {
+  createHarness,
+  DISPATCH_TEST_BRIDGE_LAUNCH,
+} from "../test/command/dispatch-helpers.js";
 
 interface WorkspaceFixture {
   cwd: string;
@@ -1274,21 +1278,69 @@ describe("resolveCommandScanRoots", () => {
     expect(roots.map((root) => root.origin)).toEqual(["user"]);
   });
 
-  it("does not accept synchronized bb skills", async () => {
-    const sourceRootPath = path.join(tempRoot, "server-skill", "synced-skill");
-    const skillFilePath = path.join(sourceRootPath, "SKILL.md");
+  it("merges bridge commands and diagnostics with statically discovered Pi skills", async () => {
+    const fixture = await makeWorkspaceFixture();
+    const harness = createHarness();
     await writeFileEnsuringDir(
-      skillFilePath,
+      path.join(fixture.cwd, ".pi", "skills", "existing", "SKILL.md"),
+      "---\nname: existing\ndescription: Existing skill\n---\n",
+    );
+    const options = harness.dispatchOptions({ dataDir: fixture.dataDir });
+    options.listProviderCommands = vi.fn(async () => ({
+      supported: true as const,
+      commands: [
+        {
+          name: "project-smoke",
+          source: "command" as const,
+          origin: "project" as const,
+          description: "Project smoke command",
+          argumentHint: null,
+        },
+      ],
+      diagnostics: ['Failed to load Pi extension "broken.ts": syntax error'],
+    }));
+
+    const result = await listHostCommands(
+      {
+        type: "host.list_commands",
+        providerId: "pi",
+        cwd: fixture.cwd,
+        bridgeLaunch: DISPATCH_TEST_BRIDGE_LAUNCH,
+      },
+      options,
+    );
+
+    expect(result.commands.map((command) => command.name)).toEqual(
+      expect.arrayContaining(["existing", "project-smoke"]),
+    );
+    expect(result.diagnostics[0]).toContain("broken.ts");
+    expect(options.listProviderCommands).toHaveBeenCalledWith({
+      providerId: "pi",
+      bridgeLaunch: expect.objectContaining({
+        source: { kind: "daemon-bundled", id: "pi" },
+      }),
+      cwd: fixture.cwd,
+    });
+  });
+
+  it("does not accept synchronized bb skills", async () => {
+    const fixture = await makeWorkspaceFixture();
+    const sourceRootPath = path.join(tempRoot, "server-skill", "synced-skill");
+    await writeFileEnsuringDir(
+      path.join(sourceRootPath, "SKILL.md"),
       "---\nname: synced-skill\ndescription: Synced from the primary machine\n---\n",
     );
 
-    const result = await listHostCommands({
-      type: "host.list_commands",
-      providerId: "pi",
-      cwd: null,
+    const commands = await discoverProviderCommands({
+      roots: await resolveProviderCommandScanRoots({
+        providerId: "pi",
+        cwd: null,
+        homeDir: fixture.homeDir,
+        codexHome: fixture.codexHome,
+      }),
     });
 
-    expect(byName(result.commands, "synced-skill")).toBeUndefined();
+    expect(byName(commands, "synced-skill")).toBeUndefined();
   });
 
   it("returns every provider-native project and user root", async () => {

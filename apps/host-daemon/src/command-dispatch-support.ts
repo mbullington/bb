@@ -19,6 +19,7 @@ import type {
   WorkspaceContext,
 } from "@bb/host-daemon-contract";
 import type {
+  ExperimentalProviderCommandListResult,
   ExperimentalProviderInstallationCommand,
   ExperimentalProviderInstallationRunResult,
   ExperimentalProviderInstallationStatus,
@@ -71,6 +72,11 @@ export interface CommandDispatchOptions {
     models: AvailableModel[];
     selectedOnlyModels: AvailableModel[];
   }>;
+  listProviderCommands?: (args: {
+    providerId: string;
+    bridgeLaunch: AgentRuntimeBridgeLaunch;
+    cwd: string;
+  }) => Promise<ExperimentalProviderCommandListResult>;
   providerHealth?: (args: {
     providerId: string;
     acpLaunchSpec?: HostDaemonAcpLaunchSpec;
@@ -269,6 +275,16 @@ function defaultProviderMaintenanceRuntime(args: {
     defaultProviderMaintenanceRuntimes.set(runtimeKey, runtime);
   }
   return runtime;
+}
+
+export async function defaultListProviderCommands(args: {
+  providerId: string;
+  bridgeLaunch: AgentRuntimeBridgeLaunch;
+  cwd: string;
+}): Promise<ExperimentalProviderCommandListResult> {
+  return await defaultProviderMaintenanceRuntime(args).listProviderCommands(
+    args,
+  );
 }
 
 export async function defaultProviderHealth(args: {

@@ -86,6 +86,7 @@ import { resolveWorkspaceProjectSkills } from "../services/skills/workspace-skil
 import { resolveSharedSkills } from "../services/skills/shared-skills.js";
 import { assertUsableHostId } from "../services/hosts/primary-host.js";
 import { resolveAcpLaunchSpecForProviderId } from "../services/system/acp-launch-spec.js";
+import { resolveBridgeLaunchForProviderId } from "../services/system/provider-bridge-launch.js";
 import {
   resolveProjectCommandWorkspace,
   resolveProjectWorkspaceTarget,
@@ -696,7 +697,7 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
     // Providers without a skills composer action have no typeahead entries,
     // so skip the daemon roundtrip entirely.
     if (!providerHasCommandSurface(deps.providerRegistry, query.provider)) {
-      return context.json({ commands: [] });
+      return context.json({ commands: [], diagnostics: [] });
     }
 
     const workspace = resolveProjectCommandWorkspace(deps, {
@@ -710,6 +711,10 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
       deps,
       query.provider,
     );
+    const bridgeLaunch =
+      query.provider === "pi"
+        ? resolveBridgeLaunchForProviderId(deps, query.provider)
+        : null;
     const [result, projectSkillSources, sharedSkills] = await Promise.all([
       callHostRetryableOnlineRpc(deps, {
         hostId: workspace.hostId,
@@ -721,6 +726,7 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
           ...(acpLaunchSpec?.nativeSkillRoots !== undefined
             ? { nativeSkillRoots: acpLaunchSpec.nativeSkillRoots }
             : {}),
+          ...(bridgeLaunch === null ? {} : { bridgeLaunch }),
         },
       }),
       workspace.cwd === null
@@ -741,6 +747,7 @@ export function registerProjectRoutes(app: Hono, deps: AppDeps): void {
     return context.json(
       buildCommandListResponse({
         commands: result.commands,
+        diagnostics: result.diagnostics,
         includeBuiltinCompact: deps.providerRegistry.supportsManualCompaction(
           query.provider,
         ),

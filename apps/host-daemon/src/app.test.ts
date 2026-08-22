@@ -250,6 +250,9 @@ function createFakeRuntime(): AgentRuntime {
         selectedOnlyModels: [],
       };
     },
+    async listProviderCommands() {
+      return { supported: false as const };
+    },
     async providerHealth() {
       return { supported: false as const };
     },

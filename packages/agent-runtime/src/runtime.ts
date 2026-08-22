@@ -18,6 +18,7 @@ import type { HostDaemonAcpLaunchSpec } from "@bb/host-daemon-contract";
 import type { AdapterCommand } from "./provider-adapter.js";
 import {
   BRIDGE_JSON_RPC_ERRORS,
+  experimental_providerCommandListResultSchema,
   experimental_providerHealthResultSchema,
   experimental_providerInstallationRunResultSchema,
   experimental_providerInstallationStatusSchema,
@@ -2286,6 +2287,47 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
         resultSchema: ignoredJsonRpcResultSchema,
       });
       return proc.adapter.parseModelListResult(result);
+    },
+
+    async listProviderCommands({
+      providerId,
+      acpLaunchSpec,
+      bridgeLaunch,
+      cwd,
+    }) {
+      await runtime.ensureProvider({
+        providerId,
+        ...(acpLaunchSpec !== undefined ? { acpLaunchSpec } : {}),
+        ...(bridgeLaunch !== undefined ? { bridgeLaunch } : {}),
+      });
+      const proc = providerProcesses.requireProviderProcess({
+        processKey: resolveProviderProcessKey({
+          ...(acpLaunchSpec !== undefined ? { acpLaunchSpec } : {}),
+          ...(bridgeLaunch !== undefined ? { bridgeLaunch } : {}),
+          providerId,
+        }),
+        providerId,
+      });
+      const plan = requireProviderRequestPlan({
+        commandType: "command/list",
+        plan: proc.adapter.buildCommandPlan({ type: "command/list", cwd }),
+        providerId,
+      });
+      try {
+        return await sendCommand({
+          proc,
+          message: plan,
+          resultSchema: experimental_providerCommandListResultSchema,
+        });
+      } catch (error) {
+        if (
+          error instanceof JsonRpcResponseError &&
+          error.code === BRIDGE_JSON_RPC_ERRORS.METHOD_NOT_FOUND
+        ) {
+          return { supported: false };
+        }
+        throw error;
+      }
     },
 
     async providerHealth({ providerId, acpLaunchSpec, bridgeLaunch, cwd }) {

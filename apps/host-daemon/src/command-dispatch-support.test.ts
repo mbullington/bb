@@ -72,6 +72,9 @@ function makeRuntime(args: MakeRuntimeArgs): AgentRuntime {
     async archiveThread() {},
     async unarchiveThread() {},
     listModels: args.listModels,
+    async listProviderCommands() {
+      return { supported: false as const };
+    },
     async providerHealth() {
       return { supported: false as const };
     },

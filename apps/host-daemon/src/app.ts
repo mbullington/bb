@@ -773,6 +773,13 @@ export async function createHostDaemonApp(
         (runtime) => runtime.listModels(args),
       );
     },
+    listProviderCommands: async (args) => {
+      await refreshRuntimeShellEnv();
+      return runtimeManager.withProviderMaintenanceRuntime(
+        { dataDir: options.dataDir },
+        (runtime) => runtime.listProviderCommands(args),
+      );
+    },
     providerHealth: async (args) => {
       await refreshRuntimeShellEnv();
       return runtimeManager.withProviderMaintenanceRuntime(

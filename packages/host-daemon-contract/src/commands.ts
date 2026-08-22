@@ -834,6 +834,8 @@ const hostListCommandsCommandSchema = z
     providerId: z.string().min(1),
     cwd: z.string().min(1).nullable(),
     nativeSkillRoots: providerNativeSkillRootsSchema.optional(),
+    /** Omission requests static skill/command scanning only. */
+    bridgeLaunch: hostDaemonBridgeLaunchSchema.optional(),
   })
   .strict();
 
@@ -1451,6 +1453,7 @@ const pluginHostDisposeResultSchema = z
 // full raw set across all roots and the server owns de-dup/sort/limit.
 const commandListResultSchema = z.object({
   commands: z.array(hostProviderCommandSchema),
+  diagnostics: z.array(z.string()),
 });
 
 // Like `commandListResultSchema`: the daemon returns the full raw set across
