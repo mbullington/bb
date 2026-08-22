@@ -73,6 +73,10 @@ import {
   type PiPendingInteractionTracker,
 } from "./pending-interaction-tracker.js";
 import {
+  PI_EXTENSION_UI_STATE_KIND,
+  type PiExtensionUIState,
+} from "./extension-state.js";
+import {
   takeOverPiBridgeStdout,
   writePiBridgeProtocol,
 } from "./output-guard.js";
@@ -226,6 +230,8 @@ interface ThreadSession {
   interactions: PiPendingInteractionTracker;
   sessionSerial: number;
   closing: boolean;
+  announced: boolean;
+  extensionState: PiExtensionUIState | null;
   /** Stable provider identity used to resolve the persisted session file. */
   providerThreadId: string;
 }
@@ -295,6 +301,10 @@ async function closeThreadSession(args: {
     return;
   }
 
+  // Current extension state belongs to this live SDK session. Clear it while
+  // this generation is still current so the null snapshot reaches persistence;
+  // callbacks after `closing` flips are fenced by getCurrentThreadSession.
+  threadSession.session.clearExtensionState();
   threadSession.closing = true;
   threadSession.interactions.cancel(args.message);
   resolvePendingToolCalls(threadSession, args.message);
@@ -359,6 +369,31 @@ function sendThreadDeltas(
  * `thread/delta` notification. The pi-flavored envelope never reaches the
  * wire — it is only the translator's input vocabulary.
  */
+function sendPiExtensionState(
+  threadId: string,
+  state: PiExtensionUIState | null,
+): void {
+  sendThreadDeltas(threadId, [
+    {
+      kind: "extension.state",
+      extensionKind: PI_EXTENSION_UI_STATE_KIND,
+      payload: state,
+    },
+  ]);
+}
+
+function updatePiExtensionState(
+  args: CurrentThreadSessionArgs,
+  state: PiExtensionUIState | null,
+): void {
+  const threadSession = getCurrentThreadSession(args);
+  if (!threadSession) return;
+  threadSession.extensionState = state;
+  if (threadSession.announced) {
+    sendPiExtensionState(args.threadId, state);
+  }
+}
+
 function emitForSession(
   threadId: string,
   method: string,
@@ -806,6 +841,8 @@ async function startPiThreadSession(
   const sessionArgs = { sessionSerial, threadId };
   const sessionOptions = buildSessionOptions({ params, providerThreadId });
   sessionOptions.recordThreadId = threadId;
+  sessionOptions.onExtensionStateChange = (state) =>
+    updatePiExtensionState(sessionArgs, state);
   applyDynamicTools(sessionOptions, params.dynamicTools, sessionArgs);
 
   const interactions = createPiPendingInteractionTracker({
@@ -830,6 +867,8 @@ async function startPiThreadSession(
     interactions,
     sessionSerial,
     closing: false,
+    announced: false,
+    extensionState: null,
     providerThreadId,
   };
   sessions.set(threadId, threadSession);
@@ -866,6 +905,13 @@ function sendThreadSessionResult(
   // same boundary.
   piDeltaTranslator.resetThread(threadId);
   sendThreadDeltas(threadId, [{ kind: "session.reset" }]);
+  const threadSession = sessions.get(threadId);
+  if (threadSession) {
+    threadSession.announced = true;
+    // One snapshot after reset both clears state from an older provider
+    // session and replays startup updates emitted while identity was pending.
+    sendPiExtensionState(threadId, threadSession.extensionState);
+  }
   sendResult(id, { providerThreadId, sessionRestorable: true });
 }
 

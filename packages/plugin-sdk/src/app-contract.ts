@@ -1,5 +1,6 @@
 import type { ComponentPropsWithoutRef, ComponentType, ReactNode } from "react";
 import type {
+  ExtensionKind,
   PermissionMode,
   PromptInput,
   ProviderInfo,
@@ -1104,6 +1105,32 @@ export interface PluginProviderIconRegistration {
   icon: ComponentType<{ className?: string }>;
 }
 
+/**
+ * Current plugin-declared provider state projected from the latest persisted
+ * `extension.state` snapshot. The host mounts the renderer on both sides of
+ * the composer so the owning plugin can honor native placement semantics.
+ * Experimental: see docs/api_to_audit.md.
+ */
+export interface ExperimentalProviderExtensionStateProps {
+  threadId: string;
+  providerId: string;
+  kind: ExtensionKind;
+  payload: JsonValue;
+  sourceSeq: number;
+  placement: "aboveEditor" | "belowEditor";
+}
+
+/**
+ * Render one local provider extension-state kind. `name` is the local name
+ * declared by this plugin's backend; the host prefixes the owning plugin id
+ * and never passes another plugin's payload to the component.
+ * Experimental: see docs/api_to_audit.md.
+ */
+export interface ExperimentalProviderExtensionStateRegistration {
+  name: string;
+  component: ComponentType<ExperimentalProviderExtensionStateProps>;
+}
+
 // ---------------------------------------------------------------------------
 // definePluginApp
 // ---------------------------------------------------------------------------
@@ -1174,6 +1201,13 @@ export interface PluginAppSlots {
    * docs/api_to_audit.md.
    */
   experimental_providerIcon(registration: PluginProviderIconRegistration): void;
+  /**
+   * Render current plugin-declared provider state beside the composer.
+   * Experimental: see docs/api_to_audit.md.
+   */
+  experimental_providerExtensionState(
+    registration: ExperimentalProviderExtensionStateRegistration,
+  ): void;
 }
 
 export interface PluginAppComposer {

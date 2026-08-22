@@ -43,6 +43,7 @@ export interface InteractionFormQuestion {
   allowFreeText: boolean;
   experimental_responseMode?: "verbatim";
   experimental_placeholder?: string;
+  experimental_prefill?: string;
 }
 
 export interface QuestionAnswerState {
@@ -75,6 +76,9 @@ export function normalizeUserQuestion(
       : {}),
     ...(question.experimental_placeholder !== undefined
       ? { experimental_placeholder: question.experimental_placeholder }
+      : {}),
+    ...(question.experimental_prefill !== undefined
+      ? { experimental_prefill: question.experimental_prefill }
       : {}),
   };
 }
@@ -122,7 +126,7 @@ function initialAnswerState(
     selected: [],
     // A question with no options is pure free text — "Other" is implicit.
     otherSelected: !questionHasOptions(question),
-    otherText: "",
+    otherText: question.experimental_prefill ?? "",
   };
 }
 

@@ -1147,8 +1147,9 @@ export default definePluginApp((app) => {
 });
 ```
 
-(The four first-party provider plugins ship no `app.tsx`: bb vendors their
-marks itself, so an icon-only bundle would only add fetches at boot.)
+Most first-party provider plugins ship no `app.tsx`: bb vendors their marks
+itself, so an icon-only bundle would only add fetches at boot. Pi is the
+exception because its app bundle renders Pi extension state.
 
 Ids are flat and collision-rejected: the first live registration of an id
 wins and a later one from another plugin fails that plugin's load; no id is
@@ -1896,6 +1897,16 @@ openWorkspaceFile }` — register a leaf
   falls back to it. One registration per provider id per plugin; if two
   plugins claim one provider id the host keeps the first by plugin id and
   warns. See the `app.tsx` example under "The icon" above.
+- `experimental_providerExtensionState` → render one local provider
+  extension-state kind above and below the active thread composer.
+  Registration: `{ name, component }`; `name` is the local `[a-z0-9-]+` name
+  from this plugin's provider declaration, not the namespaced wire kind. The
+  component receives `{ threadId, providerId, kind, payload, sourceSeq,
+placement }`. `placement` is `"aboveEditor" | "belowEditor"`; return null
+  on the side where the state has nothing to show. The host resolves
+  `<pluginId>/<name>` and never passes another plugin's payload. Validate or
+  narrow `payload` immediately, keep provider-specific rendering here, and use
+  `sourceSeq` only when an effect must distinguish updates with equal payloads.
 
 Host components:
 

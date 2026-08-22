@@ -36,7 +36,7 @@ export function createInitialFormState(
       selected: [],
       // A question with no options is pure free text — "Other" is implicit.
       otherSelected: !questionHasOptions(question),
-      otherText: "",
+      otherText: question.experimental_prefill ?? "",
     };
   }
   return state;
@@ -50,7 +50,7 @@ export function answerStateFor(
     formState[question.id] ?? {
       selected: [],
       otherSelected: !questionHasOptions(question),
-      otherText: "",
+      otherText: question.experimental_prefill ?? "",
     }
   );
 }

@@ -258,6 +258,17 @@ function turnEvents(
   );
 }
 
+function piExtensionStatePayloads(
+  messages: readonly BridgeJsonRpcOutputMessage[],
+): unknown[] {
+  return threadEvents(messages).flatMap((event) =>
+    event.type === "thread/extensionState/updated" &&
+    event.kind === "provider-pi/extension-ui"
+      ? [event.payload]
+      : [],
+  );
+}
+
 interface ControlledPiAgentSession {
   abort: ReturnType<typeof vi.fn>;
   bindExtensions: ReturnType<typeof vi.fn>;
@@ -524,7 +535,7 @@ describe("pi bridge", () => {
     }
   });
 
-  it("round-trips exact select, confirm, and input values through interaction/request", async () => {
+  it("round-trips exact select, confirm, input, and editor values through interaction/request", async () => {
     const bridge = createBridgeJsonRpcTestHarness(handleLine);
     const piSession = createControlledPiAgentSession();
     mockCreateAgentSession.mockResolvedValue({ session: piSession });
@@ -619,6 +630,92 @@ describe("pi bridge", () => {
         }),
       );
       await expect(input).resolves.toBe("  exact\nvalue  ");
+
+      const editor = piSession
+        .extensionUI()
+        .editor("Edit text", "  initial\nvalue  ");
+      await bridge.flushWork();
+      expect(bridge.messages).toContainEqual(
+        expect.objectContaining({
+          id: "pi-interaction-4",
+          method: "interaction/request",
+          params: expect.objectContaining({
+            payload: expect.objectContaining({
+              questions: [
+                expect.objectContaining({
+                  experimental_responseMode: "verbatim",
+                  experimental_prefill: "  initial\nvalue  ",
+                }),
+              ],
+            }),
+          }),
+        }),
+      );
+      handleLine(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: "pi-interaction-4",
+          result: {
+            kind: "user_answer",
+            answers: {
+              "pi-extension-ui-4": {
+                selected: [],
+                experimental_verbatimText: "  submitted\n\nvalue  ",
+              },
+            },
+          },
+        }),
+      );
+      await expect(editor).resolves.toBe("  submitted\n\nvalue  ");
+    } finally {
+      bridge.restore();
+    }
+  });
+
+  it("clears replaced-session state and fences late updates from the old Pi UI", async () => {
+    const bridge = createBridgeJsonRpcTestHarness(handleLine);
+    const staleSession = createControlledPiAgentSession();
+    const currentSession = createControlledPiAgentSession();
+    mockCreateAgentSession
+      .mockResolvedValueOnce({ session: staleSession })
+      .mockResolvedValueOnce({ session: currentSession });
+
+    try {
+      bridge.sendRequest(
+        110,
+        "thread/start",
+        sessionParams({ threadId: "thread-extension-state-owner" }),
+      );
+      await bridge.waitForResponse(110);
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toBeNull();
+
+      staleSession.extensionUI().setStatus("owner", "old session");
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toMatchObject({
+        statuses: [{ key: "owner", text: "old session" }],
+      });
+
+      bridge.sendRequest(
+        111,
+        "thread/start",
+        sessionParams({ threadId: "thread-extension-state-owner" }),
+      );
+      await bridge.flushWork();
+      staleSession.finishAbort();
+      await bridge.waitForResponse(111);
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toBeNull();
+
+      const payloadCountAfterReplacement = piExtensionStatePayloads(
+        bridge.messages,
+      ).length;
+      staleSession.extensionUI().setStatus("owner", "stale callback");
+      expect(piExtensionStatePayloads(bridge.messages)).toHaveLength(
+        payloadCountAfterReplacement,
+      );
+
+      currentSession.extensionUI().setStatus("owner", "current session");
+      expect(piExtensionStatePayloads(bridge.messages).at(-1)).toMatchObject({
+        statuses: [{ key: "owner", text: "current session" }],
+      });
     } finally {
       bridge.restore();
     }

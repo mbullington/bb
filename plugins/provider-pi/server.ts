@@ -1,4 +1,8 @@
 import type { BbPluginApi } from "@get-bb/plugin-sdk";
+import {
+  PI_EXTENSION_UI_STATE_NAME,
+  piExtensionUIStateUpdateSchema,
+} from "./src/extension-state.js";
 
 /**
  * First-party Pi provider plugin. The declaration is the only source of this
@@ -38,5 +42,10 @@ export default function plugin(bb: BbPluginApi) {
       { id: "max", label: "Max" },
     ],
     composerActions: [],
+    experimental_extensionKinds: {
+      [PI_EXTENSION_UI_STATE_NAME]: {
+        state: piExtensionUIStateUpdateSchema,
+      },
+    },
   });
 }

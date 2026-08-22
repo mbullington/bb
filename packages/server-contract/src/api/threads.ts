@@ -3,6 +3,7 @@ import {
   activeThinkingSchema,
   callerExecutionInputSourceSchema,
   environmentSchema,
+  extensionKindSchema,
   hostSchema,
   jsonValueSchema,
   pendingInteractionResolutionSchema,
@@ -807,6 +808,19 @@ export type TimelineTurnSummaryDetailsResponse = z.infer<
   typeof timelineTurnSummaryDetailsResponseSchema
 >;
 
+const THREAD_TIMELINE_EXTENSION_STATE_MAX = 32;
+
+export const threadTimelineExtensionStateSchema = z
+  .object({
+    kind: extensionKindSchema,
+    payload: jsonValueSchema,
+    sourceSeq: z.number().int().nonnegative(),
+  })
+  .strict();
+export type ThreadTimelineExtensionState = z.infer<
+  typeof threadTimelineExtensionStateSchema
+>;
+
 export const threadTimelineResponseSchema = z.object({
   rows: z.array(timelineRowSchema),
   activePromptMode: threadTimelineActivePromptModeSchema.nullable(),
@@ -817,6 +831,10 @@ export const threadTimelineResponseSchema = z.object({
   pendingTodos: threadTimelinePendingTodosSchema.nullable(),
   goal: threadTimelineGoalSchema.nullable(),
   modelFallback: threadTimelineModelFallbackSchema.nullable(),
+  /** Latest persisted plugin state per declared kind, bounded by declaration. */
+  extensionStates: z
+    .array(threadTimelineExtensionStateSchema)
+    .max(THREAD_TIMELINE_EXTENSION_STATE_MAX),
   contextWindowUsage: threadContextWindowUsageSchema.optional(),
   timelinePage: timelinePageMetadataSchema,
   /** Thread high-water event sequence this window reflects; bumps on append. */

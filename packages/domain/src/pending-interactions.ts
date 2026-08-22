@@ -293,6 +293,14 @@ export const pendingInteractionUserQuestionQuestionSchema = z
     experimental_responseMode: z.literal("verbatim").optional(),
     /** Placeholder for a verbatim text input. */
     experimental_placeholder: z.string().optional(),
+    /** Initial byte-preserved value for a verbatim multi-line editor. */
+    experimental_prefill: z
+      .string()
+      .max(
+        USER_QUESTION_MAX_FREE_TEXT_LENGTH,
+        `User question prefill cannot exceed ${USER_QUESTION_MAX_FREE_TEXT_LENGTH} characters`,
+      )
+      .optional(),
   })
   .superRefine((question, context) => {
     if (
@@ -306,6 +314,17 @@ export const pendingInteractionUserQuestionQuestionSchema = z
         message:
           "Verbatim user questions must be single-value free-text questions without options",
         path: ["experimental_responseMode"],
+      });
+    }
+
+    if (
+      question.experimental_prefill !== undefined &&
+      question.experimental_responseMode !== "verbatim"
+    ) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Question prefill requires verbatim response semantics",
+        path: ["experimental_prefill"],
       });
     }
 
@@ -589,7 +608,8 @@ export const pendingInteractionCreateSchema = z
   })
   .refine(
     (interaction) =>
-      interaction.turnId !== null || interaction.payload.kind === "user_question",
+      interaction.turnId !== null ||
+      interaction.payload.kind === "user_question",
     {
       message: "Only user questions may be scoped outside a provider turn",
       path: ["turnId"],
@@ -629,7 +649,8 @@ const providerPendingInteractionSchema = pendingInteractionBaseSchema
   })
   .refine(
     (interaction) =>
-      interaction.turnId !== null || interaction.payload.kind === "user_question",
+      interaction.turnId !== null ||
+      interaction.payload.kind === "user_question",
     {
       message: "Only user questions may be scoped outside a provider turn",
       path: ["turnId"],

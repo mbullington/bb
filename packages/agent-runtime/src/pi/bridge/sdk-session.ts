@@ -21,6 +21,11 @@ import {
   createPiExtensionUIContext,
   type PiExtensionInteractionRequester,
 } from "./extension-ui.js";
+import {
+  createPiExtensionStateController,
+  type PiExtensionStateController,
+  type PiExtensionUIState,
+} from "./extension-state.js";
 
 export interface PiSdkSessionOptions {
   cwd: string;
@@ -33,6 +38,7 @@ export interface PiSdkSessionOptions {
   systemPrompt?: string;
   appendSystemPrompt?: string;
   extensionInteractions?: PiExtensionInteractionRequester;
+  onExtensionStateChange?: (state: PiExtensionUIState | null) => void;
   /**
    * The bb thread this session serves. Pi runs in-process (no provider
    * pipe), so record mode captures the SDK boundary instead: every
@@ -232,6 +238,7 @@ export class PiSdkSession {
   private terminalSteerSettlementTimeout:
     | ReturnType<typeof setTimeout>
     | undefined;
+  private extensionState: PiExtensionStateController | undefined;
 
   constructor(
     private readonly options: PiSdkSessionOptions,
@@ -334,6 +341,10 @@ export class PiSdkSession {
     this.session = session;
 
     const extensionInteractions = this.options.extensionInteractions;
+    const extensionState = createPiExtensionStateController(
+      this.options.onExtensionStateChange ?? (() => undefined),
+    );
+    this.extensionState = extensionState;
     const commandContextActions: ExtensionCommandContextActions = {
       waitForIdle: () => session.waitForIdle(),
       newSession: async () => {
@@ -361,6 +372,7 @@ export class PiSdkSession {
             uiContext: createPiExtensionUIContext(
               session.extensionRunner.getUIContext(),
               extensionInteractions,
+              extensionState,
             ),
           }
         : {}),
@@ -498,6 +510,10 @@ export class PiSdkSession {
     }
   }
 
+  clearExtensionState(): void {
+    this.extensionState?.clear();
+  }
+
   detach(): void {
     this.options.extensionInteractions?.cancel(
       "Pi SDK session detached while awaiting user interaction",
@@ -511,6 +527,7 @@ export class PiSdkSession {
     }
     this.isProcessing = false;
     this.isCompacting = false;
+    this.extensionState = undefined;
   }
 
   stop(): void {

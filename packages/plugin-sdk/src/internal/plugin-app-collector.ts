@@ -1,5 +1,6 @@
 import type {
   ComposerCustomization,
+  ExperimentalProviderExtensionStateRegistration,
   PluginAppDefinition,
   PluginContentScriptRegistration,
   PluginDiffRendererRegistration,
@@ -35,6 +36,8 @@ type PluginNavPanelFixedTabRegistration = NonNullable<
   PluginNavPanelRegistration["experimental_fixedTabs"]
 >[number];
 
+const PROVIDER_EXTENSION_STATE_NAME_PATTERN = /^[a-z0-9-]+$/u;
+
 /** Validated registrations produced by one plugin app setup execution. */
 export interface CollectedPluginAppRegistrations {
   homepageSections: PluginHomepageSectionRegistration[];
@@ -54,6 +57,7 @@ export interface CollectedPluginAppRegistrations {
   messageActions: PluginMessageActionRegistration[];
   commandPaletteActions: PluginCommandPaletteActionRegistration[];
   providerIcons: PluginProviderIconRegistration[];
+  providerExtensionStates: ExperimentalProviderExtensionStateRegistration[];
   contentScripts: PluginContentScriptRegistration[];
 }
 
@@ -86,6 +90,7 @@ export function collectPluginAppRegistrations(
     messageActions: [],
     commandPaletteActions: [],
     providerIcons: [],
+    providerExtensionStates: [],
     contentScripts: [],
   };
   const seenIds = {
@@ -106,6 +111,7 @@ export function collectPluginAppRegistrations(
     messageAction: new Set<string>(),
     commandPaletteAction: new Set<string>(),
     providerIcon: new Set<string>(),
+    providerExtensionState: new Set<string>(),
     contentScript: new Set<string>(),
   };
 
@@ -483,6 +489,20 @@ export function collectPluginAppRegistrations(
         collected.providerIcons.push({
           providerId,
           icon: requireComponent(kind, registration.icon),
+        });
+      },
+      experimental_providerExtensionState(registration) {
+        const kind = "slots.experimental_providerExtensionState";
+        const name = requireNonEmptyString(kind, "name", registration?.name);
+        if (!PROVIDER_EXTENSION_STATE_NAME_PATTERN.test(name)) {
+          throw new Error(
+            `${kind}: "name" must match ${String(PROVIDER_EXTENSION_STATE_NAME_PATTERN)}, got ${JSON.stringify(name)}`,
+          );
+        }
+        requireUniqueId(kind, seenIds.providerExtensionState, name);
+        collected.providerExtensionStates.push({
+          name,
+          component: requireComponent(kind, registration.component),
         });
       },
     },

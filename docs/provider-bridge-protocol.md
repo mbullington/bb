@@ -279,6 +279,15 @@ ingest (64 KiB cap); an undeclared kind or a schema miss is persisted as a
 `provider/unhandled` in the same batch slot, never dropped and never stored
 unvalidated.
 
+Pi projects its serializable extension UI through one
+`provider-pi/extension-ui` state kind. Each snapshot is bounded to 16 statuses,
+16 widgets (32 lines each and 12 KiB combined text), eight notifications, and
+bounded working/title/editor text; generic ingest adds the 64 KiB payload cap.
+The server replays at most one latest row per kind (32 kinds maximum), and
+maintenance prunes superseded snapshots. Pi emits `null` when a live SDK
+session stops or is replaced, so app reload restores only the current session's
+state.
+
 ## Identifiers
 
 Three identifier families, three owners:
@@ -304,8 +313,11 @@ provider-native dialog protocols do not cross this boundary. By default,
 `turnId: null` means the runtime must resolve the active turn. The experimental
 `experimental_scope: "thread"` form instead means that no turn exists and is
 valid only for a `user_question` payload. Pi uses that form when an extension
-command calls `ctx.ui.select`, `ctx.ui.confirm`, or `ctx.ui.input` before Pi
-accepts the command as model-turn input.
+command calls `ctx.ui.select`, `ctx.ui.confirm`, `ctx.ui.input`, or
+`ctx.ui.editor` before Pi accepts the command as model-turn input. Editor
+requests use the existing verbatim user question with
+`experimental_prefill`; the response remains `experimental_verbatimText`, so
+leading spaces, empty lines, and trailing whitespace are not normalized.
 
 Thread-scoped questions are still owned by the live provider session. Stop,
 reload, replacement, failed startup, and process shutdown cancel its outstanding

@@ -547,6 +547,35 @@ plugin-id prefix.
    (`memoryEnabled`, `subagentsDisabled`, `workflowsDisabled`) before plugins
    outside this repo start reading them.
 
+## Provider extension-state rendering (`app.slots.experimental_providerExtensionState`, `ExperimentalProviderExtensionStateRegistration`, `ExperimentalProviderExtensionStateProps`)
+
+**What it does.** A provider plugin registers a renderer for one local state
+kind. The host resolves the persisted namespaced kind through the owning plugin
+id and mounts that renderer above and below the active thread composer with the
+latest validated payload, source sequence, thread, provider, and placement.
+The host never interprets provider payloads; `provider-pi` owns its status,
+widget, notification, working-message, title, and editor projection.
+
+**Audit before stabilizing.** Confirm that the two composer placements cover
+provider state that is not transcript content, that mounting one component at
+both placements is preferable to separate renderer members, and that title and
+editor side effects belong in the renderer rather than a narrower host action
+surface. Confirm mobile's declarative fallback before dropping the prefix.
+
+## Verbatim interaction editor prefill (`PendingInteractionUserQuestionQuestion.experimental_prefill`)
+
+**What it does.** Seeds the existing verbatim user-question textarea with up to
+4,096 characters. It is accepted only with `experimental_responseMode:
+"verbatim"`; the submitted value continues through
+`experimental_verbatimText` unchanged, including empty strings, leading spaces,
+and newlines. Pi maps `ctx.ui.editor(title, prefill)` onto this existing
+interaction path.
+
+**Audit before stabilizing.** Confirm 4,096 characters is enough for extension
+editors, whether prefill and response limits should be UTF-8 bytes instead of
+JavaScript characters, and whether editor requests eventually deserve a core
+interaction kind distinct from a verbatim question.
+
 ## `@get-bb/plugin-sdk/provider-bridge` (the provider-bridge authoring surface)
 
 **What it does.** The published module a provider bridge compiles against. A

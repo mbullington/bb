@@ -1,3 +1,9 @@
+// Version 156 carries persisted Pi extension UI snapshots through the existing
+// `thread/extensionState/updated` event and adds `experimental_prefill` to a
+// verbatim user question for Pi's multi-line editor. An older daemon strips the
+// prefill while parsing the interaction payload and its bundled Pi bridge does
+// not emit or clear the state snapshots, so enrolled machines must update.
+//
 // Version 153 adds the optional `sourceProviderCheckpointId` to
 // `thread.start.fork`. A fork requested at an earlier source sequence now
 // clones the source session through that turn's recorded checkpoint instead
@@ -172,7 +178,7 @@
 //
 // The version mismatch is what triggers the enrolled daemon's automatic update
 // instead of an `invalid-message` reconnect loop.
-export const HOST_DAEMON_PROTOCOL_VERSION = 155 as const;
+export const HOST_DAEMON_PROTOCOL_VERSION = 156 as const;
 
 /**
  * Absolute ceiling for any executable artifact delivered to a host daemon —

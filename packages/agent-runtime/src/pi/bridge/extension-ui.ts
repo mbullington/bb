@@ -1,5 +1,6 @@
 import {
   isUserQuestionPendingInteractionResolution,
+  USER_QUESTION_MAX_FREE_TEXT_LENGTH,
   type PendingInteractionPayload,
   type PendingInteractionResolution,
   type UserQuestionPendingInteractionResolution,
@@ -8,6 +9,7 @@ import type {
   ExtensionUIContext,
   ExtensionUIDialogOptions,
 } from "@earendil-works/pi-coding-agent";
+import type { PiExtensionStateController } from "./extension-state.js";
 
 export class PiExtensionInteractionCancelledError extends Error {
   constructor(message: string) {
@@ -56,6 +58,7 @@ function cancelled(opts: ExtensionUIDialogOptions | undefined): boolean {
 export function createPiExtensionUIContext(
   base: ExtensionUIContext,
   requester: PiExtensionInteractionRequester,
+  state: PiExtensionStateController,
 ): ExtensionUIContext {
   let serial = 0;
   const nextQuestionId = (): string => {
@@ -85,6 +88,27 @@ export function createPiExtensionUIContext(
 
   return {
     ...base,
+    notify(message, level) {
+      state.ui.notify(message, level);
+    },
+    pasteToEditor(text) {
+      state.ui.setEditorText(text);
+    },
+    setEditorText(text) {
+      state.ui.setEditorText(text);
+    },
+    setStatus(key, text) {
+      state.ui.setStatus(key, text);
+    },
+    setTitle(title) {
+      state.ui.setTitle(title);
+    },
+    setWidget(key, content, options) {
+      state.ui.setWidget(key, content, options);
+    },
+    setWorkingMessage(message) {
+      state.ui.setWorkingMessage(message);
+    },
     async select(title, options, opts) {
       if (cancelled(opts) || options.length === 0) {
         return undefined;
@@ -181,6 +205,42 @@ export function createPiExtensionUIContext(
               ],
             },
             opts,
+          ),
+        );
+        return resolution.answers[id]?.experimental_verbatimText;
+      } catch (error) {
+        if (error instanceof PiExtensionInteractionCancelledError) {
+          return undefined;
+        }
+        throw error;
+      }
+    },
+    async editor(title, prefill) {
+      const id = nextQuestionId();
+      try {
+        const resolution = userAnswer(
+          await request(
+            {
+              kind: "user_question",
+              questions: [
+                {
+                  id,
+                  prompt: questionPrompt(title),
+                  multiSelect: false,
+                  allowFreeText: true,
+                  experimental_responseMode: "verbatim",
+                  ...(prefill === undefined
+                    ? {}
+                    : {
+                        experimental_prefill: prefill.slice(
+                          0,
+                          USER_QUESTION_MAX_FREE_TEXT_LENGTH,
+                        ),
+                      }),
+                },
+              ],
+            },
+            undefined,
           ),
         );
         return resolution.answers[id]?.experimental_verbatimText;
