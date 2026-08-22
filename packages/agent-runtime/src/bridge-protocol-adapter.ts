@@ -331,6 +331,12 @@ export function createBridgeProtocolAdapter(
                 : {}),
             },
           };
+        case "provider/custom":
+          return {
+            kind: "request",
+            method: BRIDGE_REQUEST_METHODS.experimentalCustomCall,
+            params: { method: command.method, input: command.input },
+          };
         case "command/list":
           return {
             kind: "request",

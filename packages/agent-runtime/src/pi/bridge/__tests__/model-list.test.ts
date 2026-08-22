@@ -332,6 +332,86 @@ describe("pi bridge model list", () => {
     ).toBeNull();
   });
 
+  it("uses Pi's native enabledModels resolver and keeps other models selected-only", async () => {
+    getAvailable.mockResolvedValue([
+      {
+        id: "deepseek/deepseek-v4:exacto",
+        input: ["text"],
+        name: "DeepSeek V4 Exacto",
+        provider: "openrouter",
+        reasoning: true,
+      },
+      {
+        id: "claude-sonnet-5",
+        input: ["text"],
+        name: "Claude Sonnet 5",
+        provider: "anthropic",
+        reasoning: true,
+      },
+      {
+        id: "gpt-5.1",
+        input: ["text"],
+        name: "GPT-5.1",
+        provider: "openai",
+        reasoning: true,
+      },
+    ]);
+    getSupportedThinkingLevels.mockReturnValue(["off", "high"]);
+    const settingsManager = {
+      reload: vi.fn(async () => undefined),
+      drainErrors: vi.fn(() => []),
+      getEnabledModels: vi.fn(() => [
+        "anthropic/claude-sonnet-5",
+        "openrouter/deepseek/*",
+      ]),
+    };
+
+    const result = await listPiBridgeModels({
+      modelRuntime,
+      settingsManager,
+    });
+
+    expect(result.models.map(({ id }) => id)).toEqual([
+      "anthropic/claude-sonnet-5",
+      "openrouter/deepseek/deepseek-v4:exacto",
+    ]);
+    expect(
+      result.selectedOnlyModels.map(({ id, isDefault }) => ({
+        id,
+        isDefault,
+      })),
+    ).toEqual([{ id: "openai/gpt-5.1", isDefault: false }]);
+    expect(settingsManager.reload).toHaveBeenCalled();
+  });
+
+  it("preserves Pi's unrestricted fallback when enabledModels matches nothing", async () => {
+    getAvailable.mockResolvedValue([
+      {
+        id: "claude-sonnet-5",
+        input: ["text"],
+        name: "Claude Sonnet 5",
+        provider: "anthropic",
+        reasoning: true,
+      },
+    ]);
+    getSupportedThinkingLevels.mockReturnValue(["off"]);
+    const settingsManager = {
+      reload: vi.fn(async () => undefined),
+      drainErrors: vi.fn(() => []),
+      getEnabledModels: vi.fn(() => ["missing-provider/*"]),
+    };
+
+    const result = await listPiBridgeModels({
+      modelRuntime,
+      settingsManager,
+    });
+
+    expect(result.models.map(({ id }) => id)).toEqual([
+      "anthropic/claude-sonnet-5",
+    ]);
+    expect(result.selectedOnlyModels).toEqual([]);
+  });
+
   it("does not reach the network when PI_OFFLINE is set", async () => {
     process.env.PI_OFFLINE = "1";
     getAvailable.mockResolvedValue([]);

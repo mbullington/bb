@@ -11,6 +11,7 @@ import {
   type PiExtensionUIState,
 } from "./src/extension-state.js";
 import { PiExtensionTerminalSurface } from "./src/terminal-surface.js";
+import { PiModelSettingsEditor } from "./src/model-settings-editor.js";
 import "./app.css";
 
 function PiExtensionState({
@@ -113,6 +114,13 @@ function PiExtensionState({
 }
 
 export default definePluginApp((app) => {
+  app.slots.settingsSection({
+    id: "models",
+    title: "Models",
+    description:
+      "Choose the authenticated models available in Pi's picker and model cycling.",
+    component: PiModelSettingsEditor,
+  });
   app.slots.experimental_providerExtensionState({
     name: PI_EXTENSION_UI_STATE_NAME,
     component: PiExtensionState,

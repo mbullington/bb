@@ -5,7 +5,8 @@
   "type": "module",
   "description": "Run bb threads with Pi.",
   "engines": {
-    "bb": ">=0.0"
+    "bb": ">=0.0",
+    "bbPluginSdk": ">=0.4.19"
   },
   "bb": {
     "name": "Pi provider",
@@ -24,13 +25,17 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@bb/shared-ui": "workspace:*",
     "ansi-to-html": "^0.7.2",
     "zod": "^4.3.6"
   },
   "devDependencies": {
     "@get-bb/plugin-sdk": "workspace:*",
+    "@testing-library/react": "^16.3.2",
     "@types/react": "^19.0.0",
+    "jsdom": "^29.0.1",
     "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "vitest": "^4.1.1"
   }

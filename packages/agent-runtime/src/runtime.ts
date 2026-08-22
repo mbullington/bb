@@ -19,6 +19,7 @@ import type { AdapterCommand } from "./provider-adapter.js";
 import {
   BRIDGE_JSON_RPC_ERRORS,
   experimental_extensionActionResultSchema,
+  experimental_providerCustomCallResultSchema,
   experimental_providerCommandListResultSchema,
   experimental_providerHealthResultSchema,
   experimental_providerInstallationRunResultSchema,
@@ -2334,6 +2335,35 @@ export function createAgentRuntime(options: AgentRuntimeOptions): AgentRuntime {
         resultSchema: ignoredJsonRpcResultSchema,
       });
       return proc.adapter.parseModelListResult(result);
+    },
+
+    async providerCustomCall({ providerId, bridgeLaunch, method, input }) {
+      await runtime.ensureProvider({
+        providerId,
+        ...(bridgeLaunch !== undefined ? { bridgeLaunch } : {}),
+      });
+      const proc = providerProcesses.requireProviderProcess({
+        processKey: resolveProviderProcessKey({
+          ...(bridgeLaunch !== undefined ? { bridgeLaunch } : {}),
+          providerId,
+        }),
+        providerId,
+      });
+      const command = requireProviderRequestPlan({
+        commandType: "provider/custom",
+        plan: proc.adapter.buildCommandPlan({
+          type: "provider/custom",
+          method,
+          input,
+        }),
+        providerId,
+      });
+      const result = await sendCommand({
+        proc,
+        message: command,
+        resultSchema: experimental_providerCustomCallResultSchema,
+      });
+      return result.result;
     },
 
     async listProviderCommands({

@@ -88,6 +88,7 @@ export function PiExtensionTerminalSurface({
       );
       return run;
     },
+    [],
   );
 
   const sendAction = useCallback(

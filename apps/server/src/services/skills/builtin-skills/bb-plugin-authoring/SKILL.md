@@ -1161,6 +1161,28 @@ user reorders them and picks a default in Settings → Providers
 (`bb settings general providerOrder '["my-agent","codex"]'` and
 `bb settings general defaultProviderId my-agent`).
 
+A provider plugin with native host-local settings can define a Standard Schema
+contract and call its own bridge without putting provider fields in shared model
+contracts:
+
+```ts
+const bridge = bb.providers.experimental_client({
+  providerId: "echo-agent",
+  contract: nativeSettingsContract,
+});
+const saved = await bridge.call("settings/write", input, { hostId });
+bb.providers.experimental_modelsChanged({
+  providerId: "echo-agent",
+  hostId,
+});
+```
+
+The host id is explicit. Core treats method names and payloads as opaque JSON;
+input and output are validated against `contract`. Call only from handlers,
+services, or timers. After a preference that changes `model/list`, call
+`experimental_modelsChanged` to clear server model memos and refetch client
+pickers. Both APIs are experimental; see `docs/api_to_audit.md`.
+
 `experimental_bridgeOptions` must be a plain JSON object no larger than 64
 KiB. It is validated and frozen at registration, then carried on every bridge
 request as provider-scoped static options. Use it for immutable launch facts
@@ -1622,9 +1644,12 @@ Slot props contracts (versioned, additive-only):
 
 - `homepageSection` → `{ projectId: string | null }` (project in view on
   the compose surface). Registration: `{ id, title, component }`.
-- `settingsSection` → `{}` (deliberately no props in V1). Rendered on the
-  plugin detail page below the host-rendered declarative settings
-  form for running, needs-configuration, and degraded plugins. Registration:
+- `settingsSection` → `{ experimental_hostId?: string | null }`. The
+  experimental host id is BB's selected primary Settings host, or null while
+  none is available; use it for host-local configuration instead of adding a
+  machine picker inside the editor. Rendered on the plugin detail page below
+  the host-rendered declarative settings form for running,
+  needs-configuration, and degraded plugins. Registration:
   `{ id, title?, description?, component }`; `title` is an optional host-rendered
   section heading and `description` is optional supporting copy rendered with
   that heading. Use the existing hooks (`useRpc`, `useRealtime`,

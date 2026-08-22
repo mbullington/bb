@@ -68,8 +68,20 @@ async function loadDeclarations(
     captured.push(declaration);
   };
   const bb = {
-    providers: { register },
+    providers: {
+      register,
+      experimental_client: () => ({
+        call: async () => {
+          throw new Error(
+            "provider bridge calls are unavailable in declaration capture",
+          );
+        },
+      }),
+      experimental_modelsChanged: () => undefined,
+    },
     agents: { experimental_registerProvider: register },
+    rpc: { register: () => undefined },
+    cli: { register: () => undefined },
     // The provider plugins define their own settings before registering;
     // the capture stub records nothing, so reads answer the defaults.
     settings: {

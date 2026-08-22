@@ -149,6 +149,42 @@ malformed runtime targets remain inert in both the app and SDK test runtime.
 7. Confirm `PluginFileOpenerSource.experimental_hostId` can become a stable
    required `hostId` field without breaking older opener implementations.
 
+## Provider bridge RPC and model invalidation (`bb.providers.experimental_client` and `bb.providers.experimental_modelsChanged`)
+
+**What it does.** Lets a provider plugin call a typed, provider-owned method on
+its own bridge on an explicit host. Core validates the shared Standard Schema
+contract and JSON transport but does not interpret the method or payload.
+After a native preference write, the owning plugin can clear model-catalog
+memos and broadcast `provider-models-changed` so pickers refetch immediately.
+Pi's global model editor is the first consumer.
+
+**Audit before stabilizing.**
+
+1. Confirm custom bridge methods should remain one fixed `provider/custom`
+   envelope rather than joining the shared provider vocabulary.
+2. Confirm ownership checks, payload limits, timeouts, cancellation behavior,
+   and non-retryable writes against another provider plugin.
+3. Decide whether model invalidation should target one host/provider cache key
+   instead of clearing the small process-wide memo.
+4. Confirm SDK plugin RPC remains the right end-user typed extension point for
+   provider-native settings instead of adding provider fields to core SDK model
+   responses.
+
+## Settings host context (`PluginSettingsSectionProps.experimental_hostId`)
+
+**What it does.** Gives a plugin Settings section BB's selected primary host so
+host-local editors do not add their own machine picker. It is null while no
+host is available and never supplies a cwd or workspace path.
+
+**Audit before stabilizing.**
+
+1. Confirm primary-host selection is sufficient or replace it with one shared
+   Settings-level host picker before stabilizing the prop.
+2. Verify host changes remount or refetch every host-local Settings section and
+   that offline/no-host states remain explicit.
+3. Keep target selection in host chrome; do not let each plugin invent machine
+   selectors inside its editor.
+
 ## Host plugin foundation (`bb.hosts.experimental_client`, `ExperimentalHostClient.experimental_onWorkerExit`, `ExperimentalHostClient.experimental_onSignal`, `ExperimentalHostRpcContext.experimental_retainWorker`, `experimental_defineHostEntry`, and `experimental_createHostEntryHarness`)
 
 **What it does.** Lets one plugin package declare a singular `bb.host` Node

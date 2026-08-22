@@ -1,6 +1,10 @@
 import type { AvailableModel } from "@bb/domain";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import {
+  resolveModelScopeWithDiagnostics,
+  type ModelRuntime,
+  type SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { buildPiAvailableModels, type PiCatalogModel } from "../model-list.js";
 
 const NETWORK_REFRESH_TIMEOUT_MS = 5_000;
@@ -131,18 +135,78 @@ function toPiCatalogModel(model: PiAvailableModel): PiCatalogModel | undefined {
   };
 }
 
-export async function listPiBridgeModels(modelRuntime: ModelRuntime): Promise<{
+interface PiModelScopeServices {
+  modelRuntime: ModelRuntime;
+  settingsManager: Pick<
+    SettingsManager,
+    "drainErrors" | "getEnabledModels" | "reload"
+  >;
+}
+
+export async function refreshPiModelCatalog(
+  modelRuntime: ModelRuntime,
+): Promise<void> {
+  await ensureNetworkRefresh(modelRuntime);
+}
+
+export async function loadPiModelScope(
+  services: PiModelScopeServices,
+): Promise<{
+  availableModels: readonly PiAvailableModel[];
+  enabledModelIds: string[] | null;
+}> {
+  await services.settingsManager.reload();
+  const settingsErrors = services.settingsManager.drainErrors();
+  if (settingsErrors.length > 0) {
+    throw new Error(
+      settingsErrors
+        .map(
+          ({ scope, error }) =>
+            `Failed to load ${scope} Pi settings: ${error.message}`,
+        )
+        .join("\n"),
+    );
+  }
+  const availableModels = await services.modelRuntime.getAvailable();
+  const patterns = services.settingsManager.getEnabledModels();
+  if (patterns === undefined || patterns.length === 0) {
+    return { availableModels, enabledModelIds: null };
+  }
+  const { scopedModels } = await resolveModelScopeWithDiagnostics(
+    patterns,
+    services.modelRuntime,
+  );
+  // Pi treats an empty resolution as unrestricted, not deny-all.
+  return {
+    availableModels,
+    enabledModelIds:
+      scopedModels.length === 0
+        ? null
+        : scopedModels.map(({ model }) => `${model.provider}/${model.id}`),
+  };
+}
+
+export async function listPiBridgeModels(
+  source: ModelRuntime | PiModelScopeServices,
+): Promise<{
   models: AvailableModel[];
   selectedOnlyModels: AvailableModel[];
 }> {
-  await ensureNetworkRefresh(modelRuntime);
-  const availableModels = await modelRuntime.getAvailable();
+  const modelRuntime = "modelRuntime" in source ? source.modelRuntime : source;
+  await refreshPiModelCatalog(modelRuntime);
+  const { availableModels, enabledModelIds } =
+    "modelRuntime" in source
+      ? await loadPiModelScope(source)
+      : {
+          availableModels: await modelRuntime.getAvailable(),
+          enabledModelIds: null,
+        };
 
-  const models: PiCatalogModel[] = [];
+  const catalogModels: PiCatalogModel[] = [];
   for (const model of availableModels) {
     const catalogModel = toPiCatalogModel(model);
     if (catalogModel) {
-      models.push(catalogModel);
+      catalogModels.push(catalogModel);
       continue;
     }
     process.stderr.write(
@@ -150,7 +214,39 @@ export async function listPiBridgeModels(modelRuntime: ModelRuntime): Promise<{
     );
   }
 
-  return buildPiAvailableModels({ models });
+  const enabled = enabledModelIds === null ? null : new Set(enabledModelIds);
+  const byId = new Map(
+    catalogModels.map((model) => [`${model.provider}/${model.id}`, model]),
+  );
+  // Pi's resolver order is cycling order. Preserve it rather than filtering
+  // the catalog in its original provider order.
+  const preferredModels =
+    enabledModelIds === null
+      ? catalogModels
+      : enabledModelIds.flatMap((id) => {
+          const model = byId.get(id);
+          return model === undefined ? [] : [model];
+        });
+  const otherModels =
+    enabled === null
+      ? []
+      : catalogModels.filter(
+          (model) => !enabled.has(`${model.provider}/${model.id}`),
+        );
+
+  const preferred = buildPiAvailableModels({ models: preferredModels });
+  if (otherModels.length === 0) return preferred;
+  const other = buildPiAvailableModels({ models: otherModels });
+  return {
+    models: preferred.models,
+    selectedOnlyModels: [
+      ...preferred.selectedOnlyModels,
+      ...other.models.map((model) =>
+        model.isDefault ? { ...model, isDefault: false } : model,
+      ),
+      ...other.selectedOnlyModels,
+    ],
+  };
 }
 
 /** @internal Test seam: reset the per-process refresh latch. */

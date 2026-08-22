@@ -11,6 +11,7 @@ import {
 import semver from "semver";
 import {
   defaultListModels,
+  defaultProviderCustomCall,
   defaultProviderHealth,
   defaultProviderInstallationRun,
   defaultProviderInstallationStatus,
@@ -664,6 +665,21 @@ const onlineRpcHandlers: OnlineRpcHandlerMap = {
         : {}),
       bridgeLaunch,
     });
+  },
+  "provider.custom_call": async (command, options) => {
+    const bridgeLaunch = await resolveRuntimeBridgeLaunch(
+      command.bridgeLaunch,
+      options,
+    );
+    const result = await (
+      options.providerCustomCall ?? defaultProviderCustomCall
+    )({
+      providerId: command.providerId,
+      bridgeLaunch,
+      method: command.method,
+      input: command.input,
+    });
+    return { result };
   },
   "provider.health": async (command, options) => {
     const bridgeLaunch = await resolveRuntimeBridgeLaunch(

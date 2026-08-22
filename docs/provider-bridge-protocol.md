@@ -64,6 +64,14 @@ Hygiene rules (each traces to incident #853):
 - Anything written to stdout that is not protocol traffic is ignored by the
   reader; bridges must guard stdout against stray writes.
 
+A provider plugin may define typed native settings operations behind the
+additive `provider/custom` request. Its payload is `{method, input}` and its
+result is `{result}`; both values are JSON. The owning plugin shares a Standard
+Schema contract between its server entry and bridge, while core treats the
+method and payload as opaque. Calls are host-explicit and ownership-checked.
+This is for provider-native behavior such as Pi's global `enabledModels`, not
+for adding provider fields to shared model or execution contracts.
+
 ## Versioning and capabilities
 
 `initialize` exchanges `{protocolVersion, capabilities}` in both directions.

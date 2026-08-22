@@ -18,6 +18,7 @@ export type {
   EnsureProviderArgs,
   ListModelsArgs,
   ListProviderCommandsArgs,
+  ProviderCustomCallArgs,
   ReapedIdleProviderSession,
   RenameThreadArgs,
   ResumeThreadArgs,

@@ -37,12 +37,15 @@ export interface PluginHomepageSectionProps {
   projectId: string | null;
 }
 
-/**
- * Props passed to a `settingsSection` component.
- *
- * Deliberately empty in V1; versioned additive like the other slot props.
- */
-export interface PluginSettingsSectionProps {}
+/** Props passed to a `settingsSection` component. */
+export interface PluginSettingsSectionProps {
+  /**
+   * The host selected by BB's Settings context. Plugins use this for
+   * host-local configuration without adding their own machine picker.
+   * Null while no host is available. Experimental: see docs/api_to_audit.md.
+   */
+  experimental_hostId?: string | null;
+}
 
 /** Props passed to a `navPanel` component (it owns its whole route). */
 export interface PluginNavPanelProps {

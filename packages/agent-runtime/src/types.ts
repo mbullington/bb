@@ -401,6 +401,13 @@ export interface ListModelsArgs {
   cwd?: string;
 }
 
+export interface ProviderCustomCallArgs {
+  providerId: string;
+  bridgeLaunch?: AgentRuntimeBridgeLaunch;
+  method: string;
+  input: JsonValue;
+}
+
 export interface ListProviderCommandsArgs {
   providerId: string;
   acpLaunchSpec?: HostDaemonAcpLaunchSpec;
@@ -460,6 +467,8 @@ export interface AgentRuntime {
     models: AvailableModel[];
     selectedOnlyModels: AvailableModel[];
   }>;
+
+  providerCustomCall?(args: ProviderCustomCallArgs): Promise<JsonValue>;
 
   listProviderCommands(
     args: ListProviderCommandsArgs,

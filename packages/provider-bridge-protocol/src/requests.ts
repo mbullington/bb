@@ -20,6 +20,7 @@ import { bridgeExecutionOptionsSchema } from "./execution-options.js";
 export const BRIDGE_REQUEST_METHODS = {
   initialize: "initialize",
   modelList: "model/list",
+  experimentalCustomCall: "provider/custom",
   experimentalProviderCommandList: "command/list",
   experimentalProviderHealth: "provider/health",
   experimentalProviderUsage: "provider/usage",
@@ -52,6 +53,17 @@ const sessionConstructionFields = {
 export const modelListParamsSchema = z
   .object({ cwd: z.string().min(1).optional() })
   .passthrough();
+
+export const experimental_providerCustomCallParamsSchema = z
+  .object({
+    method: z.string().min(1),
+    input: jsonValueSchema,
+  })
+  .strict();
+
+export const experimental_providerCustomCallResultSchema = z
+  .object({ result: jsonValueSchema })
+  .strict();
 
 export const threadStartParamsSchema = z
   .object({

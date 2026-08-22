@@ -5,7 +5,7 @@ import {
   type AgentRuntime,
   type AgentRuntimeBridgeLaunch,
 } from "@bb/agent-runtime";
-import type { AvailableModel } from "@bb/domain";
+import type { AvailableModel, JsonValue } from "@bb/domain";
 import type { EventSinkInput } from "./event-sink.js";
 import type {
   HostDaemonCommand,
@@ -72,6 +72,12 @@ export interface CommandDispatchOptions {
     models: AvailableModel[];
     selectedOnlyModels: AvailableModel[];
   }>;
+  providerCustomCall?: (args: {
+    providerId: string;
+    bridgeLaunch: AgentRuntimeBridgeLaunch;
+    method: string;
+    input: JsonValue;
+  }) => Promise<JsonValue>;
   listProviderCommands?: (args: {
     providerId: string;
     bridgeLaunch: AgentRuntimeBridgeLaunch;
@@ -275,6 +281,19 @@ function defaultProviderMaintenanceRuntime(args: {
     defaultProviderMaintenanceRuntimes.set(runtimeKey, runtime);
   }
   return runtime;
+}
+
+export async function defaultProviderCustomCall(args: {
+  providerId: string;
+  bridgeLaunch: AgentRuntimeBridgeLaunch;
+  method: string;
+  input: JsonValue;
+}): Promise<JsonValue> {
+  const call = defaultProviderMaintenanceRuntime(args).providerCustomCall;
+  if (call === undefined) {
+    throw new Error("Provider runtime does not support custom bridge calls");
+  }
+  return await call(args);
 }
 
 export async function defaultListProviderCommands(args: {

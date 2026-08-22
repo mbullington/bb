@@ -594,7 +594,10 @@ export async function createHostDaemonApp(
       }),
     onInteractiveRequest: async (request, signal) => {
       try {
-        return await interactiveRequestRegistry.registerAndWait(request, signal);
+        return await interactiveRequestRegistry.registerAndWait(
+          request,
+          signal,
+        );
       } catch (error) {
         if (
           error instanceof InteractiveRequestRegistryError &&
@@ -778,6 +781,20 @@ export async function createHostDaemonApp(
       return runtimeManager.withProviderMaintenanceRuntime(
         { dataDir: options.dataDir },
         (runtime) => runtime.listModels(args),
+      );
+    },
+    providerCustomCall: async (args) => {
+      await refreshRuntimeShellEnv();
+      return runtimeManager.withProviderMaintenanceRuntime(
+        { dataDir: options.dataDir },
+        (runtime) => {
+          if (runtime.providerCustomCall === undefined) {
+            throw new Error(
+              "Provider runtime does not support custom bridge calls",
+            );
+          }
+          return runtime.providerCustomCall(args);
+        },
       );
     },
     listProviderCommands: async (args) => {

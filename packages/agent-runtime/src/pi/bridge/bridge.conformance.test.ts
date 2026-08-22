@@ -35,6 +35,7 @@ const {
   mockCreateAgentSession,
   mockCreateAgentSessionServices,
   mockGetPiModelRuntime,
+  mockGetPiModelServices,
 } = vi.hoisted(() => {
   const mockModelRuntime = {
     getAvailable: vi.fn(async () => []),
@@ -46,6 +47,9 @@ const {
   const mockSettingsManager = {
     getShellCommandPrefix: vi.fn(() => undefined),
     getShellPath: vi.fn(() => undefined),
+    getEnabledModels: vi.fn(() => undefined),
+    drainErrors: vi.fn(() => []),
+    reload: vi.fn(async () => undefined),
   };
   return {
     mockCreateAgentSession: vi.fn(),
@@ -64,6 +68,10 @@ const {
       }),
     ),
     mockGetPiModelRuntime: vi.fn(async () => mockModelRuntime),
+    mockGetPiModelServices: vi.fn(async () => ({
+      modelRuntime: mockModelRuntime,
+      settingsManager: mockSettingsManager,
+    })),
   };
 });
 
@@ -86,6 +94,7 @@ vi.mock("./configured-services.js", () => ({
 
 vi.mock("./model-runtime.js", () => ({
   getPiModelRuntime: mockGetPiModelRuntime,
+  getPiModelServices: mockGetPiModelServices,
 }));
 
 import { handleLine } from "./bridge.js";

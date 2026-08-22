@@ -24,6 +24,7 @@ type ExpectedBbPluginApiKey =
 
 const EXPECTED_BACKEND_ROOT_TYPE_EXPORTS = [
   "BbPluginApi",
+  "ExperimentalProviderBridgeClient",
   "PluginAgents",
   "PluginAgentConfiguration",
   "PluginAgentConfigurationContext",

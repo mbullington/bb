@@ -1064,6 +1064,16 @@ const providerListModelsCommandSchema = z.object({
   cwd: z.string().min(1).optional(),
 });
 
+const providerCustomCallCommandSchema = z
+  .object({
+    type: z.literal("provider.custom_call"),
+    providerId: z.string().min(1),
+    bridgeLaunch: hostDaemonBridgeLaunchSchema,
+    method: z.string().min(1),
+    input: jsonValueSchema,
+  })
+  .strict();
+
 const providerHealthCommandSchema = z
   .object({
     type: z.literal("provider.health"),
@@ -1530,6 +1540,10 @@ const providerListModelsResultSchema = z.object({
   models: z.array(availableModelSchema),
   selectedOnlyModels: z.array(availableModelSchema),
 });
+
+const providerCustomCallResultSchema = z
+  .object({ result: jsonValueSchema })
+  .strict();
 
 const threadStartResultSchema = z.object({
   providerThreadId: z.string().min(1),
@@ -2111,6 +2125,15 @@ export const hostDaemonCommandRegistry = {
     resultSchema: providerListModelsResultSchema,
     transport: "onlineRpc",
     retryable: true,
+    flushEventsBeforeResult: false,
+    envLane: null,
+  }),
+  "provider.custom_call": defineHostDaemonCommandDescriptor({
+    type: "provider.custom_call",
+    schema: providerCustomCallCommandSchema,
+    resultSchema: providerCustomCallResultSchema,
+    transport: "onlineRpc",
+    retryable: false,
     flushEventsBeforeResult: false,
     envLane: null,
   }),

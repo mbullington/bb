@@ -9,6 +9,7 @@ import {
   type CreateAgentSessionServicesOptions,
   type ResourceDiagnostic,
 } from "@earendil-works/pi-coding-agent";
+import { AtomicPiSettingsStorage } from "./atomic-settings-storage.js";
 
 type CreateConfiguredPiServicesOptions = Omit<
   CreateAgentSessionServicesOptions,
@@ -44,12 +45,9 @@ function createConfiguredPiSettingsManager(
 ): SettingsManager {
   const resolvedCwd = resolve(cwd);
   const resolvedAgentDir = resolve(agentDir);
-  const settingsManager = SettingsManager.create(
-    resolvedCwd,
-    resolvedAgentDir,
-    {
-      projectTrusted: false,
-    },
+  const settingsManager = SettingsManager.fromStorage(
+    new AtomicPiSettingsStorage(resolvedCwd, resolvedAgentDir),
+    { projectTrusted: false },
   );
   settingsManager.setProjectTrusted(
     resolveProjectTrusted(resolvedCwd, resolvedAgentDir, settingsManager),

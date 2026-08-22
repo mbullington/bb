@@ -77,11 +77,15 @@ const {
   mockOpen,
   mockResourceLoaders,
   mockGetPiModelRuntime,
+  mockGetPiModelServices,
 } = vi.hoisted(() => {
   const mockResourceLoaders: MockPiResourceLoader[] = [];
   const mockSettingsManager = {
     getShellCommandPrefix: vi.fn(() => undefined),
     getShellPath: vi.fn(() => undefined),
+    getEnabledModels: vi.fn(() => undefined),
+    drainErrors: vi.fn(() => []),
+    reload: vi.fn(async () => undefined),
   };
   const mockModelRuntime = {
     getAvailable: vi.fn(async () => []),
@@ -118,6 +122,10 @@ const {
     mockOpen: vi.fn(),
     mockResourceLoaders,
     mockGetPiModelRuntime: vi.fn(async () => mockModelRuntime),
+    mockGetPiModelServices: vi.fn(async () => ({
+      modelRuntime: mockModelRuntime,
+      settingsManager: mockSettingsManager,
+    })),
   };
 });
 
@@ -152,6 +160,7 @@ vi.mock("../configured-services.js", () => ({
 
 vi.mock("../model-runtime.js", () => ({
   getPiModelRuntime: mockGetPiModelRuntime,
+  getPiModelServices: mockGetPiModelServices,
 }));
 
 import { handleLine } from "../bridge.js";
@@ -484,7 +493,9 @@ describe("pi bridge", () => {
       bridge.sendRequest(99, "model/list", { cwd: "/tmp/project-models" });
       await bridge.waitForResponse(99);
 
-      expect(mockGetPiModelRuntime).toHaveBeenCalledWith("/tmp/project-models");
+      expect(mockGetPiModelServices).toHaveBeenCalledWith(
+        "/tmp/project-models",
+      );
     } finally {
       bridge.restore();
     }

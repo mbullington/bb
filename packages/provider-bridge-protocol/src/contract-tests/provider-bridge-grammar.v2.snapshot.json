@@ -300,6 +300,7 @@
     "extension/action",
     "initialize",
     "model/list",
+    "provider/custom",
     "provider/health",
     "provider/installation/run",
     "provider/installation/status",

@@ -18,6 +18,7 @@ import {
   THREAD_DELTA_GRAMMAR_V3,
   THREAD_DELTA_NOTIFICATION_METHOD,
   modelListParamsSchema,
+  experimental_providerCustomCallParamsSchema,
   experimental_extensionActionParamsSchema,
   experimental_providerCommandListParamsSchema,
   experimental_providerMaintenanceParamsSchema,
@@ -44,6 +45,7 @@ import {
 } from "@bb/provider-bridge-protocol/bridge-kit";
 import type { BridgeToolCallRequest } from "@bb/provider-bridge-protocol/bridge-kit";
 import {
+  getAgentDir,
   SessionManager,
   type AgentSessionEvent,
   type ContextUsage,
@@ -65,7 +67,8 @@ import {
   type ToolCallForwarder,
 } from "./tool-proxy.js";
 import { listPiBridgeModels } from "./model-list.js";
-import { getPiModelRuntime } from "./model-runtime.js";
+import { getPiModelRuntime, getPiModelServices } from "./model-runtime.js";
+import { readPiModelSettings, writePiEnabledModels } from "./model-settings.js";
 import { listPiExtensionCommands } from "./command-list.js";
 import {
   createPiPendingInteractionTracker,
@@ -110,6 +113,10 @@ const piCommandSchema = z.discriminatedUnion("method", [
   z.object({
     method: z.literal("model/list"),
     params: modelListParamsSchema,
+  }),
+  z.object({
+    method: z.literal("provider/custom"),
+    params: experimental_providerCustomCallParamsSchema,
   }),
   z.object({
     method: z.literal("command/list"),
@@ -693,6 +700,9 @@ async function handleRequest(
       // configuration decides which providers are configured.
       await handleModelList(request.id, request.params);
       break;
+    case "provider/custom":
+      await handleCustomCall(request.id, request.params);
+      break;
     case "command/list":
       if (request.params.providerId !== "pi") {
         sendResult(request.id, { supported: false });
@@ -827,7 +837,41 @@ async function handleModelList(
   try {
     sendResult(
       id,
-      await listPiBridgeModels(await getPiModelRuntime(params.cwd)),
+      await listPiBridgeModels(await getPiModelServices(params.cwd)),
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    sendError(id, -32000, message);
+  }
+}
+
+async function handleCustomCall(
+  id: string | number,
+  params: z.infer<typeof experimental_providerCustomCallParamsSchema>,
+): Promise<void> {
+  try {
+    const services = await getPiModelServices(getAgentDir());
+    if (params.method === "model-settings/read") {
+      if (params.input !== null) {
+        throw new Error("model-settings/read input must be null");
+      }
+      sendResult(id, { result: await readPiModelSettings(services) });
+      return;
+    }
+    if (params.method === "model-settings/write") {
+      const input = z
+        .object({ enabledModelIds: z.array(z.string().min(1)).nullable() })
+        .strict()
+        .parse(params.input);
+      sendResult(id, {
+        result: await writePiEnabledModels(services, input.enabledModelIds),
+      });
+      return;
+    }
+    sendError(
+      id,
+      BRIDGE_JSON_RPC_ERRORS.METHOD_NOT_FOUND,
+      "Unknown Pi custom method",
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

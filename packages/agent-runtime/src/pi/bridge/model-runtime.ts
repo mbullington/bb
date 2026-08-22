@@ -1,12 +1,22 @@
 import { resolve } from "node:path";
-import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import type {
+  ModelRuntime,
+  SettingsManager,
+} from "@earendil-works/pi-coding-agent";
 import { loadConfiguredPiServices } from "./configured-services.js";
 
-const modelRuntimePromises = new Map<string, Promise<ModelRuntime>>();
+export interface PiModelServices {
+  modelRuntime: ModelRuntime;
+  settingsManager: SettingsManager;
+}
 
-export function getPiModelRuntime(cwd = process.cwd()): Promise<ModelRuntime> {
+const modelServicesPromises = new Map<string, Promise<PiModelServices>>();
+
+export function getPiModelServices(
+  cwd = process.cwd(),
+): Promise<PiModelServices> {
   const resolvedCwd = resolve(cwd);
-  const existing = modelRuntimePromises.get(resolvedCwd);
+  const existing = modelServicesPromises.get(resolvedCwd);
   if (existing) {
     return existing;
   }
@@ -14,7 +24,7 @@ export function getPiModelRuntime(cwd = process.cwd()): Promise<ModelRuntime> {
   // Use the full service path here too. This adds models from configured Pi
   // extensions to BB's model picker. Cache each requested workspace separately
   // because project settings and extensions are bound to that workspace.
-  const modelRuntimePromise = loadConfiguredPiServices({ cwd: resolvedCwd })
+  const modelServicesPromise = loadConfiguredPiServices({ cwd: resolvedCwd })
     .then(({ configErrors, services }) => {
       // One broken extension must not empty the picker. Pi still registered
       // every provider it did load, so report the problem and list those
@@ -28,21 +38,30 @@ export function getPiModelRuntime(cwd = process.cwd()): Promise<ModelRuntime> {
         // outlive the broken configuration. Drop the memo and reload on the
         // next call, which picks the repaired extension up without a restart
         // of the long-lived bridge.
-        modelRuntimePromises.delete(resolvedCwd);
+        modelServicesPromises.delete(resolvedCwd);
       }
-      return services.modelRuntime;
+      return {
+        modelRuntime: services.modelRuntime,
+        settingsManager: services.settingsManager,
+      };
     })
     // Drop the memo if creation fails. A transient failure must not poison all
     // later model-list calls until the bridge restarts.
     .catch((error: unknown) => {
-      modelRuntimePromises.delete(resolvedCwd);
+      modelServicesPromises.delete(resolvedCwd);
       throw error;
     });
-  modelRuntimePromises.set(resolvedCwd, modelRuntimePromise);
-  return modelRuntimePromise;
+  modelServicesPromises.set(resolvedCwd, modelServicesPromise);
+  return modelServicesPromise;
+}
+
+export async function getPiModelRuntime(
+  cwd = process.cwd(),
+): Promise<ModelRuntime> {
+  return (await getPiModelServices(cwd)).modelRuntime;
 }
 
 /** @internal Test seam. */
 export function resetPiModelRuntimesForTests(): void {
-  modelRuntimePromises.clear();
+  modelServicesPromises.clear();
 }

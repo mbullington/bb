@@ -90,6 +90,8 @@ export {
   threadDeltaSchema,
   initializeParamsSchema,
   modelListParamsSchema,
+  experimental_providerCustomCallParamsSchema,
+  experimental_providerCustomCallResultSchema,
   experimental_providerCommandListParamsSchema,
   experimental_providerCommandListResultSchema,
   experimental_providerCommandSchema,

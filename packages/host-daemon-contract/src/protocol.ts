@@ -1,3 +1,8 @@
+// Version 158 adds `provider.custom_call`, the generic plugin-owned bridge RPC
+// command. Older daemons do not recognize the command, so enrolled machines
+// must update before provider plugins can read or update host-local native
+// settings through their own bridge contract.
+//
 // Version 157 adds `thread.extension-state.action`, the generic server-to-daemon
 // command that forwards one plugin-validated action to the current provider
 // session. Older daemons do not recognize the command, so enrolled machines
@@ -183,7 +188,7 @@
 //
 // The version mismatch is what triggers the enrolled daemon's automatic update
 // instead of an `invalid-message` reconnect loop.
-export const HOST_DAEMON_PROTOCOL_VERSION = 157 as const;
+export const HOST_DAEMON_PROTOCOL_VERSION = 158 as const;
 
 /**
  * Absolute ceiling for any executable artifact delivered to a host daemon —
