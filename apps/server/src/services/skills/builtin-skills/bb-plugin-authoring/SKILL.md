@@ -1421,6 +1421,11 @@ export default definePluginApp((app) => {
     run: ({ openSettings }) => openSettings(),
   });
   app.slots.messageDirective({ id: "inline-vis", component: InlineVis });
+  app.slots.experimental_sidebarNavigation({
+    id: "workspace-nav",
+    title: "Workspace navigation",
+    component: WorkspaceNavigation,
+  });
   app.slots.experimental_threadList({
     id: "inbox",
     title: "Inbox",
@@ -1456,6 +1461,63 @@ state in the component, never in a module-level singleton.
 A common pairing with a replaced sidebar: hide child threads from the list and
 surface them here instead, filtering `experimental_useSidebarThreads()` by
 `parentThreadId === threadId`.
+
+### Replacing sidebar navigation controls
+
+`app.slots.experimental_sidebarNavigation` lets one selected plugin arrange New
+thread, Search threads, Extensions, and registered plugin destinations. BB
+keeps ownership of the persistent drawer, active search field and query,
+thread-list mount, footer, resize handle, and hidden-body shortcut rules.
+The plugin receives semantic items, not routes or host components.
+
+```tsx
+function WorkspaceNavigation({
+  activeItemId,
+  experimental_Original: Original,
+  experimental_activate,
+  items,
+}: ExperimentalSidebarNavigationProps) {
+  const useNativeNavigation = useMyPluginSetting();
+  if (useNativeNavigation) return <Original />;
+
+  return (
+    <div className="grid grid-cols-2 gap-1 px-2 py-2">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          disabled={item.isDisabled}
+          aria-current={item.id === activeItemId ? "page" : undefined}
+          aria-keyshortcuts={item.shortcut?.ariaKeyShortcuts}
+          {...item.experimental_splitProps}
+          onClick={(event) =>
+            experimental_activate(item.id, {
+              openInSplit: event.metaKey || event.ctrlKey,
+            })
+          }
+        >
+          {item.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+```
+
+Call `experimental_activate` for every item instead of constructing routes.
+Spread `experimental_splitProps` onto the same interactive element so dragging
+out of the sidebar keeps BB's split placement behavior. Pass the modifier state
+through `openInSplit` for Command-click and Control-click. Search activation
+mounts BB's combobox and sends its query to the current thread list. Normal,
+modifier-click, and drag navigation close the compact drawer after they open a
+destination.
+
+The choice is client-local under **Settings → Appearance → Navigation**. An
+unavailable provider falls back without clearing the choice. A crash restores
+only BB's navigation controls, so the retained thread list and footer do not
+remount. `experimental_Original` delegates to those same native controls without
+running replacement resolution again. The complete fixture is
+`examples/plugins/replacement-lab-alpha`.
 
 ### Replacing the sidebar thread list
 

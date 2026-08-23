@@ -1034,6 +1034,47 @@ Before stabilization, audit:
    re-litigate that in the stabilization audit; audit only whether the two
    _contexts_ should merge.
 
+## `app.slots.experimental_sidebarNavigation` (`@get-bb/plugin-sdk/app`)
+
+**What it does.** Replaces only BB's bounded, inactive sidebar navigation
+controls: New thread, Search threads, Extensions, and current `navPanel`
+destinations. The plugin receives semantic items, split-drag bindings, and one
+host activation callback; it receives no routes, router, drawer control, or
+host React elements. BB retains the persistent responsive drawer, active search
+combobox and query, thread-list mount and lifecycle, footer, resize handle, and the
+rule that a retained hidden app body cannot claim thread shortcuts.
+
+Navigation uses the same Automatic, BB, or named-provider client preference as
+other replacements. `experimental_Original` bypasses replacement resolution.
+A crash swaps only the bounded controls back to BB and toasts once, leaving the
+retained thread list and footer mounted. Activating Search swaps in BB's field;
+the existing list receives the host query. Native search results preserve
+ordinary navigation, modifier-click splitting, and drag-to-split. Destination
+activation closes the compact drawer.
+
+**Audit before stabilizing.**
+
+1. **Boundary.** Verify external replacements can express useful navigation
+   without control of the drawer, search field, thread list, footer, resize
+   handle, or hidden-body shortcuts. Do not widen by passing those host nodes
+   through plugin props.
+2. **Semantic item schema.** Confirm the four action variants and semantic icon
+   identity are sufficient. Keep routes and host components private.
+3. **Split contract.** Audit `experimental_splitProps` plus
+   `experimental_activate(..., { openInSplit })` against pointer, keyboard,
+   modifier-click, pane-cap, already-open-pane, and compact fallback behavior.
+4. **Search lifecycle.** Confirm unmounting the replacement while the host
+   search field is active is acceptable, and that native and replaced thread
+   lists both filter from the same host query.
+5. **Crash and delegation.** Verify `experimental_Original` and crash fallback never
+   recurse through resolution or remount retained thread-list/footer state.
+6. **Arbitration.** Confirm Automatic remains the right default when several
+   navigation replacements are enabled and unavailable pinned providers should
+   continue to fall back without clearing preference.
+7. **Accessibility.** Validate third-party markup can preserve labels,
+   `aria-current`, shortcut metadata, disabled state, focus order, and the
+   host-owned combobox semantics.
+
 ## `app.slots.experimental_threadList` (`@get-bb/plugin-sdk/app`)
 
 **What it does.** Replaces the sidebar's scrolling thread list with a plugin

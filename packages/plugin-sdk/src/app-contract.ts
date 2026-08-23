@@ -109,6 +109,71 @@ export interface PluginPendingInteractionProps {
  */
 export interface PluginSidebarFooterActionProps {}
 
+/** Display and accessibility metadata for a host-owned sidebar shortcut. */
+export interface ExperimentalSidebarNavigationShortcut {
+  label: string;
+  ariaKeyShortcuts: string;
+}
+
+/** Host-owned behavior represented by one sidebar navigation item. */
+export type ExperimentalSidebarNavigationAction =
+  | { kind: "new-thread" }
+  | { kind: "search-threads" }
+  | { kind: "open-extensions" }
+  | {
+      kind: "open-plugin-panel";
+      pluginId: string;
+      panelId: string;
+    };
+
+/** Semantic icon identity for one sidebar navigation item. */
+export type ExperimentalSidebarNavigationIcon =
+  | { kind: "host"; name: "new-thread" | "search" | "extensions" }
+  | { kind: "plugin"; pluginId: string; icon: string | null };
+
+/** One host-owned destination or action a plugin may arrange. */
+export interface ExperimentalSidebarNavigationItem {
+  /** Stable identity within the current replacement generation. */
+  id: string;
+  label: string;
+  icon: ExperimentalSidebarNavigationIcon;
+  action: ExperimentalSidebarNavigationAction;
+  isDisabled: boolean;
+  shortcut: ExperimentalSidebarNavigationShortcut | null;
+  /**
+   * Spread onto the item's interactive element to preserve BB's drag-to-split
+   * gesture. Empty when the item cannot split or the viewport is compact.
+   */
+  experimental_splitProps: {
+    onPointerDown?: (event: import("react").PointerEvent<HTMLElement>) => void;
+  };
+}
+
+/** How the host should activate a sidebar navigation item. */
+export interface ExperimentalSidebarNavigationActivationOptions {
+  /** Apply BB's existing modifier-click split placement rules. */
+  openInSplit: boolean;
+}
+
+/** Props passed to an `experimental_sidebarNavigation` component. */
+export interface ExperimentalSidebarNavigationProps {
+  /** Ordered semantic snapshot. A plugin may visually regroup or reorder it. */
+  items: readonly ExperimentalSidebarNavigationItem[];
+  /** Host-derived active item, or null when the route is outside this list. */
+  activeItemId: string | null;
+  isCompactViewport: boolean;
+  /** Resolve and run a current host item by id. */
+  experimental_activate(
+    itemId: string,
+    options: ExperimentalSidebarNavigationActivationOptions,
+  ): void;
+  /**
+   * BB's native navigation controls, bound to this sidebar. Rendering them
+   * delegates without resolving `experimental_sidebarNavigation` again.
+   */
+  experimental_Original: ComponentType;
+}
+
 /**
  * Props passed to an `experimental_threadList` component — the sidebar's
  * scrolling thread area, replaced wholesale by one plugin.
@@ -910,6 +975,24 @@ export interface PluginSidebarThreadSplit {
 }
 
 /**
+ * Replace BB's bounded sidebar navigation controls while BB retains the
+ * persistent drawer, host search field, thread-list mount, footer, resize
+ * handle, and hidden-body shortcut policy.
+ *
+ * This replacement receives semantic host actions rather than routes or host
+ * elements. Missing and crashing replacements fall back to native controls.
+ */
+export interface ExperimentalSidebarNavigationRegistration {
+  /** Unique within the plugin; letters, digits, `-`, `_`. */
+  id: string;
+  /** Label shown in Appearance settings. */
+  title: string;
+  /** Optional one-line description shown with the provider choice. */
+  description?: string;
+  component: ComponentType<ExperimentalSidebarNavigationProps>;
+}
+
+/**
  * Replace the sidebar's thread list with a plugin component.
  *
  * Unlike every other slot, this one is EXCLUSIVE: two lists cannot share one
@@ -1224,6 +1307,14 @@ export interface PluginAppSlots {
   pendingInteraction(registration: PluginPendingInteractionRegistration): void;
   sidebarFooterAction(
     registration: PluginSidebarFooterActionRegistration,
+  ): void;
+  /**
+   * Replace BB's bounded sidebar navigation controls while BB retains the
+   * surrounding drawer, search field, thread list, footer, and shortcuts.
+   * Experimental: see docs/api_to_audit.md.
+   */
+  experimental_sidebarNavigation(
+    registration: ExperimentalSidebarNavigationRegistration,
   ): void;
   /**
    * Replace the sidebar's thread list (see

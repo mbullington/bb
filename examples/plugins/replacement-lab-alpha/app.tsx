@@ -2,11 +2,66 @@ import { useState } from "react";
 import {
   definePluginApp,
   type ExperimentalChangesViewProps,
+  type ExperimentalSidebarNavigationProps,
   type PluginFileOpenerProps,
   type PluginThreadListProps,
 } from "@get-bb/plugin-sdk/app";
 
 const LABEL = "Alpha";
+
+function AlphaSidebarNavigation({
+  activeItemId,
+  experimental_Original: Original,
+  experimental_activate,
+  items,
+}: ExperimentalSidebarNavigationProps) {
+  const [embedOriginal, setEmbedOriginal] = useState(false);
+  const [shouldCrash, setShouldCrash] = useState(false);
+  if (shouldCrash) throw new Error("Alpha sidebar-navigation test crash");
+  if (embedOriginal) return <Original />;
+
+  return (
+    <section className="shrink-0 space-y-2 px-2 py-2 text-xs">
+      <div className="flex items-center gap-2">
+        <strong className="mr-auto">Alpha · Navigation</strong>
+        <button
+          type="button"
+          className="rounded border border-border px-2 py-1 hover:bg-muted"
+          onClick={() => setEmbedOriginal(true)}
+        >
+          BB original
+        </button>
+        <button
+          type="button"
+          className="rounded border border-border px-2 py-1 hover:bg-muted"
+          onClick={() => setShouldCrash(true)}
+        >
+          Crash
+        </button>
+      </div>
+      <div className="grid grid-cols-2 gap-1">
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.isDisabled}
+            aria-current={item.id === activeItemId ? "page" : undefined}
+            aria-keyshortcuts={item.shortcut?.ariaKeyShortcuts}
+            className="truncate rounded border border-border px-2 py-1.5 text-left hover:bg-muted disabled:opacity-50"
+            {...item.experimental_splitProps}
+            onClick={(event) =>
+              experimental_activate(item.id, {
+                openInSplit: event.metaKey || event.ctrlKey,
+              })
+            }
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function AlphaThreadList({
   activeProjectId,
@@ -183,6 +238,12 @@ function LabHeader({
 }
 
 export default definePluginApp((app) => {
+  app.slots.experimental_sidebarNavigation({
+    id: "alpha-navigation",
+    title: "Replacement Lab Alpha",
+    description: "Test host-owned sidebar navigation replacement.",
+    component: AlphaSidebarNavigation,
+  });
   app.slots.experimental_threadList({
     id: "alpha-list",
     title: "Replacement Lab Alpha",
