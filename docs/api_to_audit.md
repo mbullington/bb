@@ -1236,6 +1236,42 @@ is temporarily unavailable renders BB's renderer without erasing the pin.
 5. **Two slots or one.** Confirm source and diff should stay separately
    replaceable rather than one "code renderer" registration.
 
+## `app.slots.experimental_changesView` (`@get-bb/plugin-sdk/app`)
+
+**What it does.** Replaces the complete fixed Changes toolbar and virtualized
+file body in each app pane. BB keeps ownership of the fixed tab, route,
+keyboard shortcut, split placement, and pane-local target state. The props
+identify the pane's thread and environment. `experimental_target` supplies a
+file path or commit SHA plus a sequence and `clear()` callback when core routing
+targets that pane.
+
+The slot uses the exclusive replacement selector. Automatic mode picks the
+first provider in deterministic slot order. Appearance settings can pin BB or
+a named provider on each client. A disabled, missing, or crashing provider
+falls back to BB without clearing the pin. Crash state includes the app pane's
+instance identity, so one pane can fall back while another keeps the plugin.
+`experimental_Original` renders BB's complete Changes owner without resolving
+this slot again. The global `experimental_diffRenderer` still resolves inside
+its file bodies.
+
+**Audit before stabilizing.**
+
+1. Confirm `threadId`, `environmentId`, and the routed target are enough for a
+   useful replacement. Plugins currently load their own change data through
+   backend RPC.
+2. Confirm target acknowledgement belongs in component props. In particular,
+   audit whether a plugin that never calls `clear()` needs a host timeout or a
+   default acknowledgement policy.
+3. Confirm the target union should remain limited to file and commit opens.
+   The native selection picker also represents all, committed, and uncommitted
+   slices, but those are owner-local choices rather than routed intents.
+4. Verify pane identity remains the correct crash boundary if BB later permits
+   the same pane to host multiple simultaneous Changes instances.
+5. Confirm the per-client Automatic, built-in, or named-provider selector is
+   appropriate for a whole product view.
+6. Audit whether `experimental_Original` should remain a bound no-props
+   component if plugins need to decorate the native toolbar or body separately.
+
 ## `PluginSourceCodeRendererProps.experimental_Original` / `PluginDiffRendererProps.experimental_Original` (`@get-bb/plugin-sdk/app`)
 
 **What it does.** Supplies a renderer replacement with BB's renderer bound to

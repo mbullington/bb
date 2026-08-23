@@ -1,5 +1,6 @@
 import type {
   ComposerCustomization,
+  ExperimentalChangesViewRegistration,
   ExperimentalProviderExtensionStateRegistration,
   PluginAppDefinition,
   PluginContentScriptRegistration,
@@ -53,6 +54,7 @@ export interface CollectedPluginAppRegistrations {
   fileOpeners: PluginFileOpenerRegistration[];
   sourceCodeRenderers: PluginSourceCodeRendererRegistration[];
   diffRenderers: PluginDiffRendererRegistration[];
+  experimentalChangesViews: ExperimentalChangesViewRegistration[];
   messageDirectives: PluginMessageDirectiveRegistration[];
   messageActions: PluginMessageActionRegistration[];
   commandPaletteActions: PluginCommandPaletteActionRegistration[];
@@ -86,6 +88,7 @@ export function collectPluginAppRegistrations(
     fileOpeners: [],
     sourceCodeRenderers: [],
     diffRenderers: [],
+    experimentalChangesViews: [],
     messageDirectives: [],
     messageActions: [],
     commandPaletteActions: [],
@@ -107,6 +110,7 @@ export function collectPluginAppRegistrations(
     fileOpener: new Set<string>(),
     sourceCodeRenderer: new Set<string>(),
     diffRenderer: new Set<string>(),
+    changesView: new Set<string>(),
     messageDirective: new Set<string>(),
     messageAction: new Set<string>(),
     commandPaletteAction: new Set<string>(),
@@ -427,6 +431,22 @@ export function collectPluginAppRegistrations(
           registration.description,
         );
         collected.diffRenderers.push({
+          id,
+          title: requireNonEmptyString(kind, "title", registration.title),
+          ...(description !== undefined ? { description } : {}),
+          component: requireComponent(kind, registration.component),
+        });
+      },
+      experimental_changesView(registration) {
+        const kind = "slots.experimental_changesView";
+        const id = requireSlotId(kind, registration?.id);
+        requireUniqueId(kind, seenIds.changesView, id);
+        const description = requireOptionalString(
+          kind,
+          "description",
+          registration.description,
+        );
+        collected.experimentalChangesViews.push({
           id,
           title: requireNonEmptyString(kind, "title", registration.title),
           ...(description !== undefined ? { description } : {}),

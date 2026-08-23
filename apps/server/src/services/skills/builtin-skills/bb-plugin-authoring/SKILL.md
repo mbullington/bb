@@ -1852,6 +1852,43 @@ experimental_Original }`. `experimental_fullFileContents` is either
 
   Experimental: see `docs/api_to_audit.md`.
 
+- `experimental_changesView` →
+  `{ threadId, environmentId, experimental_target, experimental_Original }` —
+  replaces the complete fixed Changes toolbar and virtualized file body. It
+  does not replace individual diffs. The host keeps the fixed tab, its route,
+  keyboard shortcut, split placement, and target state. Registration:
+  `{ id, title, description?, component }`. The slot is exclusive and uses the
+  same Automatic, built-in, or named-provider selector as the other replacement
+  slots. Users choose a provider under **Settings → Appearance → Changes**.
+  `experimental_target` is `null` for an ordinary open. A targeted open supplies
+  `{ sequence, target, clear }`, where `target` is either
+  `{ kind: "file", path }` or `{ kind: "commit", sha }`. `sequence` changes
+  when the same target opens again. Call `clear()` after handling it.
+
+  Each app pane receives its own props and component instance. If one instance
+  throws, only that pane renders BB's Changes view; other panes keep the plugin.
+  Render `experimental_Original` to delegate without resolving
+  `experimental_changesView` again. It includes BB's toolbar and virtualized
+  body, and a global `experimental_diffRenderer` still applies to every text
+  diff inside it:
+
+  ```tsx
+  app.slots.experimental_changesView({
+    id: "review",
+    title: "Review Changes",
+    component: ({ experimental_target, experimental_Original: Original }) =>
+      experimental_target?.target.kind === "commit" ? (
+        <CommitReview sha={experimental_target.target.sha} />
+      ) : (
+        <Original />
+      ),
+  });
+  ```
+
+  Reference fixtures: `examples/plugins/replacement-lab-alpha` and
+  `examples/plugins/replacement-lab-beta`. Experimental: see
+  `docs/api_to_audit.md`.
+
 - `messageDirective` → `{ attributes, source, message,
 openWorkspaceFile }` — register a leaf
   assistant-message directive. Registration:

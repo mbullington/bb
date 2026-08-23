@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   definePluginApp,
+  type ExperimentalChangesViewProps,
   type PluginFileOpenerProps,
   type PluginThreadListProps,
 } from "@get-bb/plugin-sdk/app";
@@ -45,6 +46,62 @@ function AlphaThreadList({
           <p className="text-muted-foreground">
             Use Appearance → Sidebar to switch to Beta, BB, or Automatic.
           </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function AlphaChangesView({
+  environmentId,
+  experimental_Original: Original,
+  experimental_target,
+  threadId,
+}: ExperimentalChangesViewProps) {
+  const [embedOriginal, setEmbedOriginal] = useState(false);
+  const [shouldCrash, setShouldCrash] = useState(false);
+  if (shouldCrash) throw new Error("Alpha Changes-view test crash");
+
+  return (
+    <section className="flex min-h-0 flex-1 flex-col overflow-hidden bg-sidebar text-foreground">
+      <LabHeader
+        kind="Changes view"
+        embedOriginal={embedOriginal}
+        onEmbedOriginalChange={setEmbedOriginal}
+        onCrash={() => setShouldCrash(true)}
+      />
+      {embedOriginal ? (
+        <div className="flex min-h-0 flex-1 flex-col">
+          <Original />
+        </div>
+      ) : (
+        <div className="space-y-3 overflow-auto p-4 text-xs">
+          <p className="rounded-md border border-border bg-muted/30 p-3">
+            Alpha owns the complete Changes toolbar and body.
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-muted-foreground">
+            <dt>Thread</dt>
+            <dd className="truncate font-mono">{threadId}</dd>
+            <dt>Environment</dt>
+            <dd className="truncate font-mono">{environmentId}</dd>
+            <dt>Target</dt>
+            <dd className="truncate font-mono">
+              {experimental_target === null
+                ? "none"
+                : experimental_target.target.kind === "file"
+                  ? `file:${experimental_target.target.path}`
+                  : `commit:${experimental_target.target.sha}`}
+            </dd>
+          </dl>
+          {experimental_target === null ? null : (
+            <button
+              type="button"
+              className="rounded border border-border px-2 py-1 hover:bg-muted"
+              onClick={experimental_target.clear}
+            >
+              Clear target
+            </button>
+          )}
         </div>
       )}
     </section>
@@ -131,6 +188,12 @@ export default definePluginApp((app) => {
     title: "Replacement Lab Alpha",
     description: "Test provider Alpha.",
     component: AlphaThreadList,
+  });
+  app.slots.experimental_changesView({
+    id: "alpha-changes",
+    title: "Replacement Lab Alpha",
+    description: "Test whole-Changes provider Alpha.",
+    component: AlphaChangesView,
   });
   app.slots.fileOpener({
     id: "alpha-markdown",

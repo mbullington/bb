@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type {
   ComposerCustomization,
+  ExperimentalChangesViewRegistration,
   ExperimentalProviderExtensionStateRegistration,
   PluginDiffRendererRegistration,
   PluginPendingInteractionRegistration,
@@ -53,6 +54,8 @@ export interface PluginRegistrationSet {
   sourceCodeRenderers?: readonly PluginSourceCodeRendererRegistration[];
   /** Optional for the same reason as `sourceCodeRenderers`. */
   diffRenderers?: readonly PluginDiffRendererRegistration[];
+  /** Optional for bundles built before the whole Changes replacement. */
+  experimentalChangesViews?: readonly ExperimentalChangesViewRegistration[];
   messageDirectives: readonly PluginMessageDirectiveRegistration[];
   messageActions?: readonly PluginMessageActionRegistration[];
   /** Optional for the same reason as `threadLists`: bundles built earlier. */
@@ -100,6 +103,8 @@ export interface PluginSourceCodeRendererSlot
   extends PluginSourceCodeRendererRegistration, PluginSlotBase {}
 export interface PluginDiffRendererSlot
   extends PluginDiffRendererRegistration, PluginSlotBase {}
+export interface ExperimentalChangesViewSlot
+  extends ExperimentalChangesViewRegistration, PluginSlotBase {}
 export interface PluginMessageDirectiveSlot
   extends PluginMessageDirectiveRegistration, PluginSlotBase {}
 export interface PluginMessageActionSlot
@@ -126,6 +131,7 @@ export interface PluginSlotSnapshot {
   fileOpeners: readonly PluginFileOpenerSlot[];
   sourceCodeRenderers: readonly PluginSourceCodeRendererSlot[];
   diffRenderers: readonly PluginDiffRendererSlot[];
+  experimentalChangesViews: readonly ExperimentalChangesViewSlot[];
   messageDirectives: readonly PluginMessageDirectiveSlot[];
   messageActions: readonly PluginMessageActionSlot[];
   commandPaletteActions: readonly PluginCommandPaletteActionSlot[];
@@ -147,6 +153,7 @@ export const EMPTY_PLUGIN_SLOT_SNAPSHOT: PluginSlotSnapshot = {
   fileOpeners: [],
   sourceCodeRenderers: [],
   diffRenderers: [],
+  experimentalChangesViews: [],
   messageDirectives: [],
   messageActions: [],
   commandPaletteActions: [],
@@ -175,6 +182,7 @@ const SLOT_KINDS: readonly SlotKind[] = [
   "fileOpeners",
   "sourceCodeRenderers",
   "diffRenderers",
+  "experimentalChangesViews",
   "messageDirectives",
   "messageActions",
   "commandPaletteActions",
@@ -224,6 +232,7 @@ function flattenRegistrations(
     fileOpeners: stamp(set.fileOpeners),
     sourceCodeRenderers: stamp(set.sourceCodeRenderers),
     diffRenderers: stamp(set.diffRenderers),
+    experimentalChangesViews: stamp(set.experimentalChangesViews),
     messageDirectives: stamp(set.messageDirectives),
     messageActions: stamp(set.messageActions),
     commandPaletteActions: stamp(set.commandPaletteActions),

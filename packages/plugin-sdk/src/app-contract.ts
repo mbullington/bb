@@ -327,6 +327,39 @@ export interface PluginDiffRendererProps {
   experimental_Original: ComponentType;
 }
 
+/** A target routed to one pane's fixed Changes tab. */
+export type ExperimentalChangesViewTarget =
+  | { kind: "file"; path: string }
+  | { kind: "commit"; sha: string };
+
+/**
+ * The current session target for one Changes-view instance. `sequence`
+ * changes when the same target is opened again. Call `clear` after handling
+ * the target so a later open can be distinguished from retained state.
+ */
+export interface ExperimentalChangesViewTargetState {
+  readonly sequence: number;
+  readonly target: ExperimentalChangesViewTarget;
+  clear(): void;
+}
+
+/** Props passed to an `experimental_changesView` component. */
+export interface ExperimentalChangesViewProps {
+  /** Thread shown in this pane. */
+  threadId: string;
+  /** Environment whose changes the pane owns. */
+  environmentId: string;
+  /** A file or commit routed to this pane, or null for an ordinary open. */
+  experimental_target: ExperimentalChangesViewTargetState | null;
+  /**
+   * BB's complete Changes toolbar and virtualized body, bound to this pane.
+   * Rendering it delegates without resolving `experimental_changesView`
+   * again. An active `experimental_diffRenderer` still applies to its file
+   * bodies.
+   */
+  experimental_Original: ComponentType;
+}
+
 /**
  * Message context passed to a `messageDirective` component — the assistant
  * (or nested agent) message that contained the directive.
@@ -961,6 +994,20 @@ export interface PluginDiffRendererRegistration {
 }
 
 /**
+ * Replace the complete fixed Changes view. The fixed tab, routing, shortcut,
+ * split placement, and pane-local target state remain host-owned.
+ */
+export interface ExperimentalChangesViewRegistration {
+  /** Unique within the plugin; letters, digits, `-`, `_`. */
+  id: string;
+  /** Label shown in Appearance settings. */
+  title: string;
+  /** Optional one-line description shown with the provider choice. */
+  description?: string;
+  component: ComponentType<ExperimentalChangesViewProps>;
+}
+
+/**
  * Register a leaf message directive rendered inside assistant (and nested
  * agent) message Markdown. `id` is the directive name: `inline-vis` matches
  * `::inline-vis{file="demo.html"}`.
@@ -1207,6 +1254,14 @@ export interface PluginAppSlots {
    * docs/api_to_audit.md.
    */
   experimental_diffRenderer(registration: PluginDiffRendererRegistration): void;
+  /**
+   * Replace BB's complete Changes toolbar and body (see
+   * {@link ExperimentalChangesViewRegistration}). Experimental: see
+   * docs/api_to_audit.md.
+   */
+  experimental_changesView(
+    registration: ExperimentalChangesViewRegistration,
+  ): void;
   messageDirective(registration: PluginMessageDirectiveRegistration): void;
   messageAction(registration: PluginMessageActionRegistration): void;
   /**

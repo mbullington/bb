@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import * as pluginSdkApp from "@get-bb/plugin-sdk/app";
 import {
   type BbPluginApi,
+  type ExperimentalChangesViewProps,
   type ExperimentalProviderExtensionStateProps,
   type PluginAppBuilder,
   type PluginAppSlots,
@@ -172,6 +173,7 @@ type SlotPropsByName = {
   fileOpener: PluginFileOpenerProps;
   experimental_sourceCodeRenderer: PluginSourceCodeRendererProps;
   experimental_diffRenderer: PluginDiffRendererProps;
+  experimental_changesView: ExperimentalChangesViewProps;
   messageDirective: PluginMessageDirectiveProps;
   messageAction: PluginMessageActionContext;
   commandPaletteAction: PluginCommandPaletteActionContext;
@@ -266,6 +268,12 @@ const FRONTEND_SLOT_PROP_FIELDS = {
     "overflow",
     "showLineNumbers",
     "experimental_fullFileContents",
+    "experimental_Original",
+  ],
+  experimental_changesView: [
+    "threadId",
+    "environmentId",
+    "experimental_target",
     "experimental_Original",
   ],
   messageDirective: ["attributes", "source", "message", "openWorkspaceFile"],
