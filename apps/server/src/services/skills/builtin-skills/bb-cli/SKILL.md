@@ -949,7 +949,8 @@ them by mixing ink into canvas), the `--primary` accent, the secondary text tier
     required when stdin is not a terminal, where it otherwise prints the plan
     and exits non-zero having changed nothing. Run `npm install` afterwards.
     The vendored layout keeps working, so nothing migrates unless you ask.
-    Re-running on a migrated plugin is a no-op. Needs no server.
+    Re-running on a migrated plugin is a no-op. The migration work is local,
+    but CLI invocation preflight requires a reachable server.
   - `bb plugin dev [path]` — watch loop for an installed plugin (default:
     cwd): on every change it rebuilds the frontend bundle (when `bb.app` is
     declared; unminified, unlike `bb plugin build`) and reloads the plugin;
@@ -968,6 +969,11 @@ them by mixing ink into canvas), the `--primary` accent, the secondary text tier
   them directly — unknown `bb` commands are resolved against installed plugins
   and proxied to the server. Core command names always win. In agent threads,
   the injected `plugin-commands` skill lists what is available.
+- Before any executable core or plugin command runs, the CLI asks the server to
+  run plugin invocation handlers. A policy plugin may block the command with a
+  reason. This check fails closed when the server or a handler fails, including
+  for locally implemented commands. `bb --help` and `bb --version` skip the
+  check because they execute no command action. There is no CLI bypass flag.
 - Plugin commands share a 1,048,576-byte combined stdout/stderr ceiling. An
   oversized result is rejected in full as `plugin_cli_output_too_large` (valid
   JSON for `--json` callers), never truncated. Use pagination or file/streaming

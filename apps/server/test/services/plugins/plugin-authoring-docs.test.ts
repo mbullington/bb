@@ -435,6 +435,13 @@ describe("bb-plugin-authoring skill", () => {
     expect(skill).toMatch(/^---\nname: bb-plugin-authoring\n/);
   });
 
+  it("documents blocking invocation events and their execution boundary", () => {
+    expect(skill).toContain("experimental_invocation.before");
+    expect(skill).toContain("The first `{ block: true, reason }` stops it");
+    expect(skill).toContain("CLI preflight fails closed");
+    expect(skill).toContain("Provider-native tools");
+  });
+
   it("documents every BbPluginApi property", () => {
     for (const key of BB_PLUGIN_API_KEYS) {
       expect(skill, `bb.${key} is not documented in the skill`).toContain(

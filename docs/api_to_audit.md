@@ -5,6 +5,31 @@ entry here (see [AGENTS.md](../AGENTS.md), "Plugin API"). Dropping the prefix
 is the deliberate stabilization step: audit the entry, rename project-wide,
 and delete the entry in the same change.
 
+## Invocation interception (`bb.events.on("experimental_invocation.before", ...)` and `experimental_evaluateInvocation`)
+
+**What it does.** Lets a server plugin inspect and block every executable `bb`
+CLI command and each BB-defined agent tool before execution. CLI events carry
+exact arguments, working directory, nullable thread and project context, and an
+abort signal. Agent-tool events carry the globally unique tool name, raw input,
+thread and project ids, and an abort signal. Handlers run sequentially by plugin
+id and registration order. The first block wins. Throws, malformed results,
+and CLI preflight failures block the invocation. Event mutation cannot alter
+the invocation. The tool boundary includes native plugin tools and core dynamic
+tools, but not provider-native tools that never reach the BB server. The fake
+plugin host's `experimental_evaluateInvocation` driver runs one plugin's
+handlers with the same ordering, result validation, mutation isolation, and
+fail-closed behavior.
+
+**Audit before stabilizing.** Confirm that every shipped CLI execution path
+preflights once, that `--help` and `--version` should remain outside the event,
+and that standalone local commands should keep requiring a reachable server.
+Review recovery when a policy plugin blocks plugin management. Confirm
+first-block-wins remains preferable to running later logging handlers. Measure
+handler latency and long-lived user prompts. Decide whether a post-invocation
+observation event is needed instead of weakening short-circuit behavior. Audit
+whether raw tool input needs a size limit before plugins inspect it. Confirm
+that provider-native tools should remain a provider-extension concern.
+
 ## Provider session reload (`bb.sdk.threads.experimental_reload`)
 
 **What it does.** Recreates an idle provider session from current startup

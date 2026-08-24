@@ -68,10 +68,10 @@ The manifest is `package.json`:
   Installing or updating a git plugin needs `npm` on PATH; checking for
   updates does not, because a check reads the manifest and never builds. Path
   installs build from dependencies you have already installed.
-- Building yourself (CI, or verifying a build without a running bb): add
-  `bb-app` to `devDependencies` and set `"build": "bb plugin build"`.
-  `bb plugin build` needs no server, and depending on `bb-app@X` builds
-  against exactly that release's shim configuration. bb downloads its build
+- Building yourself: add `bb-app` to `devDependencies`. Set
+  `"build": "bb plugin build"`. The build work is local, and depending on
+  `bb-app@X` uses exactly that release's shim configuration. The CLI requires a
+  reachable BB server for invocation preflight. bb downloads its build
   toolchain on first use, so cache `<dataDir>/plugins/toolchain-*` in CI.
 - `bb.skills` (optional) — relocates the auto-imported skills directories
   (default `skills/`; `[]` opts out). Every `skills/<name>/SKILL.md` is
@@ -157,7 +157,7 @@ This skill is a guide, not the contract. For an exact signature or a symbol it
 does not cover:
 
 1. **`bb plugin types`**, run in the plugin directory (or given its path),
-   syncs that plugin's SDK surface to the running bb — no server needed. For a
+   syncs that plugin's SDK surface to the running bb. For a
    plugin that depends on the npm package it repins the exact
    `@get-bb/plugin-sdk` devDependency to this bb's SDK version (run
    `npm install` after); for an older plugin that still vendors `types/*.d.ts`
@@ -746,13 +746,13 @@ bb.events.on("thread.archived", ({ thread }) => { ... });
 bb.events.on("thread.deleted", ({ thread }) => { ... });
 ```
 
-Exactly six events. `thread.active` fires when an applied lifecycle
-transition enters the running `active` state. `thread.archived` fires after a
-thread is archived, including cascade archives (archiving a parent archives
-its children too, each with its own event). Observe-only handlers run
-fire-and-forget after the transition and can never block or veto it. `thread`
-is the same DTO `GET /api/v1/threads/:id` serves. Errors are caught, logged,
-and counted in the plugin's handler stats (`bb plugin list`).
+There are exactly six thread lifecycle events. `thread.active` fires when an
+applied lifecycle transition enters the running `active` state.
+`thread.archived` fires after a thread is archived, including cascade archives.
+Each archived child gets its own event. Observe-only handlers run
+fire-and-forget after the transition and cannot block it. `thread` is the same
+DTO `GET /api/v1/threads/:id` serves. Errors are caught, logged, and counted in
+the plugin's handler stats (`bb plugin list`).
 
 Lifecycle events are broadcast to all loaded plugins regardless of sidebar
 visibility.
@@ -761,8 +761,45 @@ visibility.
 always in the timeline yet. To react to a thread's content, listen on
 `thread.active` or `thread.idle`, then read the messages with
 `bb.sdk.threads.timeline`. Because handlers are fire-and-forget, work you do
-in a handler — including `bb.sdk.threads.update({ threadId, title })` —
-cannot delay or interrupt the thread's turn.
+in a handler, including `bb.sdk.threads.update({ threadId, title })`, cannot
+delay or interrupt the thread's turn.
+
+### bb.events.on — blocking invocation events
+
+Use the experimental `experimental_invocation.before` event to inspect and
+block executable `bb` CLI commands or BB-defined agent tools before they run:
+
+```ts
+bb.events.on("experimental_invocation.before", async (event) => {
+  if (event.kind === "cli" && event.argv[0] === "plugin") {
+    return { block: true, reason: "Plugin commands are disabled by policy." };
+  }
+
+  if (event.kind === "agent-tool" && event.name === "deploy_release") {
+    return { block: true, reason: "Deployments require an owner." };
+  }
+});
+```
+
+CLI events contain the exact `argv`, the invoking `cwd`, nullable thread and
+project ids, and an abort signal. Every executable core or plugin-contributed
+command runs this check. `--help` and `--version` do not execute command actions
+and therefore do not emit it. A standalone CLI call has `threadId: null`.
+
+Agent-tool events contain the globally unique tool name, raw input, thread and
+project ids, and the request abort signal. They cover tools registered through
+`bb.agents.registerTool` and core dynamic tools such as
+`update_environment_directory`. Provider-native tools such as Pi's `bash`,
+`read`, `edit`, and `write` run outside the BB server and do not emit this
+event.
+
+Handlers run sequentially by plugin id, then registration order. Returning
+nothing continues the chain. The first `{ block: true, reason }` stops it.
+A throw or malformed result blocks the invocation and identifies the failing
+plugin. Each handler receives a fresh copy of `argv` or tool `input`, so
+mutating the event cannot change the invocation or what another handler sees.
+CLI preflight fails closed when the server is unavailable. There is no CLI
+bypass flag. Disable a broken policy plugin in the Extensions UI.
 
 ### bb.http — HTTP routes
 
@@ -2662,9 +2699,10 @@ Remaining reference examples in `examples/plugins/`:
   plugin is `needs-configuration`; `bb plugin reload <id>` remains available
   for other recovery cases.
 - Descriptors without `default` produce `| undefined` values.
-- Thread events are observe-only; there are exactly six
+- Thread lifecycle events are observe-only; there are exactly six
   (`thread.created`, `thread.active`, `thread.idle`, `thread.failed`,
-  `thread.archived`, `thread.deleted`).
+  `thread.archived`, `thread.deleted`). The experimental invocation event is
+  blocking, runs sequentially, and fails closed.
 - Service throw of NeedsConfigurationError changes plugin status; schedule
   throws only set the schedule's last_error. Name-matching means no import
   is needed for the error class.
