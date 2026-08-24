@@ -10,22 +10,6 @@ interface MockSubscribe {
   (listener: MockAgentSessionEventListener): () => void;
 }
 
-interface MockBashSpawnContext {
-  command: string;
-  cwd: string;
-  env: NodeJS.ProcessEnv;
-}
-
-interface MockBashSpawnHook {
-  (context: MockBashSpawnContext): MockBashSpawnContext;
-}
-
-interface MockBashToolOptions {
-  commandPrefix?: string;
-  shellPath?: string;
-  spawnHook?: MockBashSpawnHook;
-}
-
 interface MockCreateAgentSessionServicesOptions {
   agentDir?: string;
   cwd: string;
@@ -33,33 +17,9 @@ interface MockCreateAgentSessionServicesOptions {
   resourceLoaderOptions: Record<string, unknown>;
 }
 
-interface MockBashToolTextContent {
-  type: "text";
-  text: string;
-}
-
-interface MockBashToolExecutionResult {
-  content: MockBashToolTextContent[];
-  details: Record<string, never>;
-}
-
-interface MockBashToolDefinition {
-  name: string;
-  label: string;
-  description: string;
-  parameters: Record<string, never>;
-  execute: () => Promise<MockBashToolExecutionResult>;
-}
-
-interface MockCreateBashToolDefinition {
-  (cwd: string, options?: MockBashToolOptions): MockBashToolDefinition;
-}
-
 const {
   mockGetActiveToolNames,
   mockSetActiveToolsByName,
-  mockCreateBashToolDefinition,
-  mockDefineTool,
   mockOpen,
   mockInMemory,
   mockCreateAgentSessionServices,
@@ -75,8 +35,6 @@ const {
   mockGetModels,
   mockHasConfiguredAuth,
   mockModelRuntime,
-  mockGetShellCommandPrefix,
-  mockGetShellPath,
 } = vi.hoisted(() => {
   const mockSessionEventListeners: MockAgentSessionEventListener[] = [];
   const mockSubscribe = vi.fn<MockSubscribe>((listener) => {
@@ -103,27 +61,6 @@ const {
   const mockSetActiveToolsByName = vi.fn<(toolNames: string[]) => void>();
   const mockOpen = vi.fn((path: string) => ({ kind: "open", path }));
   const mockInMemory = vi.fn((cwd?: string) => ({ kind: "in-memory", cwd }));
-  const mockGetShellCommandPrefix = vi.fn<() => string | undefined>(
-    () => undefined,
-  );
-  const mockGetShellPath = vi.fn<() => string | undefined>(() => undefined);
-  const mockSettingsManager = {
-    getShellCommandPrefix: mockGetShellCommandPrefix,
-    getShellPath: mockGetShellPath,
-  };
-  const mockCreateBashToolDefinition = vi.fn<MockCreateBashToolDefinition>(
-    (_cwd, _options) => ({
-      name: "bash",
-      label: "bash",
-      description: "Execute a bash command",
-      parameters: {},
-      execute: vi.fn(async (): Promise<MockBashToolExecutionResult> => ({
-        content: [{ type: "text", text: "ok" }],
-        details: {},
-      })),
-    }),
-  );
-  const mockDefineTool = vi.fn(<TTool>(tool: TTool): TTool => tool);
   const mockCreateAgentSession = vi.fn(async () => ({
     session: {
       abort: mockAbort,
@@ -171,15 +108,13 @@ const {
       diagnostics: [],
       modelRuntime: options.modelRuntime ?? mockModelRuntime,
       resourceLoader: { options: options.resourceLoaderOptions },
-      settingsManager: mockSettingsManager,
+      settingsManager: {},
     }),
   );
 
   return {
     mockGetActiveToolNames,
     mockSetActiveToolsByName,
-    mockCreateBashToolDefinition,
-    mockDefineTool,
     mockOpen,
     mockInMemory,
     mockCreateAgentSessionServices,
@@ -197,15 +132,11 @@ const {
     mockGetModels,
     mockHasConfiguredAuth,
     mockModelRuntime,
-    mockGetShellCommandPrefix,
-    mockGetShellPath,
   };
 });
 
 vi.mock("@earendil-works/pi-coding-agent", () => ({
   createAgentSessionFromServices: mockCreateAgentSession,
-  createBashToolDefinition: mockCreateBashToolDefinition,
-  defineTool: mockDefineTool,
   getAgentDir: vi.fn(() => "/tmp/pi-agent"),
   SessionManager: {
     open: mockOpen,
@@ -314,8 +245,6 @@ describe("PiSdkSession", () => {
     }));
     mockGetModels.mockReturnValue([]);
     mockHasConfiguredAuth.mockReturnValue(true);
-    mockGetShellCommandPrefix.mockReturnValue(undefined);
-    mockGetShellPath.mockReturnValue(undefined);
   });
 
   it("creates Pi services from the user and project files", async () => {
@@ -388,14 +317,6 @@ describe("PiSdkSession", () => {
 
     expect(mockInMemory).toHaveBeenCalledWith("/tmp/project");
     expect(mockOpen).not.toHaveBeenCalled();
-  });
-
-  it("leaves Pi's built-in bash active when no shell env overrides are configured", async () => {
-    const session = new PiSdkSession({ cwd: "/tmp/project" }, vi.fn(), vi.fn());
-
-    await session.start();
-
-    expect(mockCreateBashToolDefinition).not.toHaveBeenCalled();
   });
 
   it("resolves openai-codex subscription models", async () => {
@@ -591,24 +512,22 @@ describe("PiSdkSession", () => {
     );
   });
 
-  it("scopes shell env overrides to the bash spawn hook without mutating process.env", async () => {
+  it("forwards shell env overrides to Pi without mutating process.env", async () => {
     const sessionEnvKey = "BB_PI_UNIT_SESSION_ENV";
-    const processOnlyEnvKey = "BB_PI_UNIT_PROCESS_ONLY_ENV";
     const previousSessionEnvValue = process.env[sessionEnvKey];
-    const previousProcessOnlyEnvValue = process.env[processOnlyEnvKey];
     delete process.env[sessionEnvKey];
-    process.env[processOnlyEnvKey] = "daemon-secret";
-    mockGetShellCommandPrefix.mockReturnValue("source ~/.profile &&");
-    mockGetShellPath.mockReturnValue("/bin/zsh");
 
     try {
+      const shellEnvOverrides = {
+        BB_THREAD_ID: "t1",
+        [sessionEnvKey]: "thread-a",
+      };
+      const customTools: ToolDefinition[] = [];
       const session = new PiSdkSession(
         {
           cwd: "/tmp/project",
-          shellEnvOverrides: {
-            BB_THREAD_ID: "t1",
-            [sessionEnvKey]: "thread-a",
-          },
+          customTools,
+          shellEnvOverrides,
         },
         vi.fn(),
         vi.fn(),
@@ -617,54 +536,14 @@ describe("PiSdkSession", () => {
       await session.start();
 
       expect(process.env[sessionEnvKey]).toBeUndefined();
-      expect(process.env[processOnlyEnvKey]).toBe("daemon-secret");
-      expect(mockCreateBashToolDefinition).toHaveBeenCalledTimes(1);
-      expect(mockCreateBashToolDefinition).toHaveBeenCalledWith(
-        "/tmp/project",
-        expect.objectContaining({
-          commandPrefix: "source ~/.profile &&",
-          shellPath: "/bin/zsh",
-        }),
+      expect(mockCreateAgentSession).toHaveBeenCalledWith(
+        expect.objectContaining({ customTools, shellEnvOverrides }),
       );
-
-      const bashToolCall = mockCreateBashToolDefinition.mock.calls[0];
-      if (!bashToolCall) {
-        throw new Error("Expected Pi bash tool to be created");
-      }
-
-      const bashToolOptions = bashToolCall[1];
-      if (!bashToolOptions?.spawnHook) {
-        throw new Error("Expected Pi bash tool to receive a spawn hook");
-      }
-
-      const spawnContext: MockBashSpawnContext = {
-        command: "printf ok",
-        cwd: "/tmp/project",
-        env: {
-          PATH: "/bin",
-          BB_THREAD_ID: "base-thread",
-        },
-      };
-
-      expect(bashToolOptions.spawnHook(spawnContext)).toEqual({
-        command: "printf ok",
-        cwd: "/tmp/project",
-        env: {
-          PATH: "/bin",
-          BB_THREAD_ID: "t1",
-          [sessionEnvKey]: "thread-a",
-        },
-      });
     } finally {
       if (previousSessionEnvValue === undefined) {
         delete process.env[sessionEnvKey];
       } else {
         process.env[sessionEnvKey] = previousSessionEnvValue;
-      }
-      if (previousProcessOnlyEnvValue === undefined) {
-        delete process.env[processOnlyEnvKey];
-      } else {
-        process.env[processOnlyEnvKey] = previousProcessOnlyEnvValue;
       }
     }
   });

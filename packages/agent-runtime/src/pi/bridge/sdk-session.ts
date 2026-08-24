@@ -1,12 +1,9 @@
 import { dirname } from "node:path";
 import {
   createAgentSessionFromServices,
-  createBashToolDefinition,
-  defineTool,
   SessionManager,
   type AgentSession,
   type AgentSessionEvent,
-  type BashSpawnHook,
   type ContextUsage,
   type CreateAgentSessionOptions,
   type ExtensionCommandContextActions,
@@ -111,21 +108,6 @@ const PI_TRANSIENT_AUTH_RETRY_DELAY_MS = 250;
 // allow roughly two seconds before surfacing a real auth failure.
 const PI_TRANSIENT_AUTH_MAX_RETRIES = 8;
 
-interface CreateBashToolWithShellEnvOverlayArgs {
-  commandPrefix?: string;
-  cwd: string;
-  shellEnvOverrides: ShellEnvOverrides;
-  shellPath?: string;
-}
-
-interface BuildSessionCustomToolsArgs {
-  commandPrefix?: string;
-  customTools?: ToolDefinition[];
-  cwd: string;
-  shellEnvOverrides?: ShellEnvOverrides;
-  shellPath?: string;
-}
-
 function assertExclusivePiPromptOverrides(options: PiSdkSessionOptions): void {
   if (
     options.systemPrompt !== undefined &&
@@ -141,55 +123,6 @@ function buildAppendSystemPromptOverride(
   appendSystemPrompt: string,
 ): AppendSystemPromptOverride {
   return (base) => [...base, appendSystemPrompt];
-}
-
-function hasShellEnvOverrides(
-  shellEnvOverrides: ShellEnvOverrides | undefined,
-): shellEnvOverrides is ShellEnvOverrides {
-  return (
-    shellEnvOverrides !== undefined && Object.keys(shellEnvOverrides).length > 0
-  );
-}
-
-function createBashToolWithShellEnvOverlay(
-  args: CreateBashToolWithShellEnvOverlayArgs,
-): ToolDefinition {
-  const shellEnvOverrides = args.shellEnvOverrides;
-  const spawnHook: BashSpawnHook = (context) => ({
-    ...context,
-    env: {
-      ...context.env,
-      ...shellEnvOverrides,
-    },
-  });
-
-  // Pi exposes shell env customization through bash spawn options today. This is
-  // intentionally bash-only; non-bash tools must not depend on per-thread env in
-  // this shared bridge process.
-  return defineTool(
-    createBashToolDefinition(args.cwd, {
-      commandPrefix: args.commandPrefix,
-      shellPath: args.shellPath,
-      spawnHook,
-    }),
-  );
-}
-
-function buildSessionCustomTools(
-  args: BuildSessionCustomToolsArgs,
-): ToolDefinition[] {
-  const customTools = [...(args.customTools ?? [])];
-  if (hasShellEnvOverrides(args.shellEnvOverrides)) {
-    customTools.push(
-      createBashToolWithShellEnvOverlay({
-        commandPrefix: args.commandPrefix,
-        cwd: args.cwd,
-        shellEnvOverrides: args.shellEnvOverrides,
-        shellPath: args.shellPath,
-      }),
-    );
-  }
-  return customTools;
 }
 
 function isTransientPiAuthError(error: Error): boolean {
@@ -317,14 +250,6 @@ export class PiSdkSession {
       this.options.model,
     );
 
-    const customTools = buildSessionCustomTools({
-      commandPrefix: services.settingsManager.getShellCommandPrefix(),
-      customTools: this.options.customTools,
-      cwd: this.options.cwd,
-      shellEnvOverrides: this.options.shellEnvOverrides,
-      shellPath: services.settingsManager.getShellPath(),
-    });
-
     const { session } = await createAgentSessionFromServices({
       services,
       sessionManager: this.options.sessionFilePath
@@ -337,7 +262,8 @@ export class PiSdkSession {
       ...(this.options.thinkingLevel
         ? { thinkingLevel: this.options.thinkingLevel }
         : {}),
-      customTools,
+      customTools: this.options.customTools,
+      shellEnvOverrides: this.options.shellEnvOverrides,
     });
     this.session = session;
 

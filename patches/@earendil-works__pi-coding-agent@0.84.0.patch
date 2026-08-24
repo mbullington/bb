@@ -1,0 +1,123 @@
+diff --git a/dist/core/agent-session-services.d.ts b/dist/core/agent-session-services.d.ts
+index 0b1c83f..9c103cd 100644
+--- a/dist/core/agent-session-services.d.ts
++++ b/dist/core/agent-session-services.d.ts
+@@ -56,2 +56,3 @@ export interface CreateAgentSessionFromServicesOptions {
+     customTools?: ToolDefinition[];
++    shellEnvOverrides?: CreateAgentSessionOptions["shellEnvOverrides"];
+ }
+diff --git a/dist/core/agent-session-services.js b/dist/core/agent-session-services.js
+index 5362422..d316a2a 100644
+--- a/dist/core/agent-session-services.js
++++ b/dist/core/agent-session-services.js
+@@ -130,2 +130,3 @@ export async function createAgentSessionFromServices(options) {
+         customTools: options.customTools,
++        shellEnvOverrides: options.shellEnvOverrides,
+         sessionStartEvent: options.sessionStartEvent,
+diff --git a/dist/core/agent-session.d.ts b/dist/core/agent-session.d.ts
+index f37d1cc..e0403dd 100644
+--- a/dist/core/agent-session.d.ts
++++ b/dist/core/agent-session.d.ts
+@@ -122,2 +122,4 @@ export interface AgentSessionConfig {
+     customTools?: ToolDefinition[];
++    /** Environment variables merged into bash tool spawns for this session. */
++    shellEnvOverrides?: Record<string, string>;
+     /** Canonical model/auth runtime used by coding-agent internals. */
+@@ -219,2 +221,3 @@ export declare class AgentSession {
+     private _customTools;
++    private _shellEnvOverrides;
+     private _baseToolDefinitions;
+diff --git a/dist/core/agent-session.js b/dist/core/agent-session.js
+index ce8a9a2..0938d96 100644
+--- a/dist/core/agent-session.js
++++ b/dist/core/agent-session.js
+@@ -144,2 +144,3 @@ export class AgentSession {
+         this._customTools = config.customTools ?? [];
++        this._shellEnvOverrides = Object.freeze({ ...(config.shellEnvOverrides ?? {}) });
+         this._cwd = config.cwd;
+@@ -2036,3 +2037,3 @@ export class AgentSession {
+         }
+-        this._extensionRunner = new ExtensionRunner(extensionsResult.extensions, extensionsResult.runtime, this._cwd, this.sessionManager, new ModelRegistry(this._modelRuntime));
++        this._extensionRunner = new ExtensionRunner(extensionsResult.extensions, extensionsResult.runtime, this._cwd, this.sessionManager, new ModelRegistry(this._modelRuntime), this._shellEnvOverrides);
+         if (this._extensionRunnerRef) {
+diff --git a/dist/core/extensions/runner.d.ts b/dist/core/extensions/runner.d.ts
+index 9b579db..f3acc7e 100644
+--- a/dist/core/extensions/runner.d.ts
++++ b/dist/core/extensions/runner.d.ts
+@@ -99,3 +99,4 @@ export declare class ExtensionRunner {
+     private staleMessage;
+-    constructor(extensions: Extension[], runtime: ExtensionRuntime, cwd: string, sessionManager: SessionManager, modelRegistry: ModelRegistry);
++    private shellEnvOverrides;
++    constructor(extensions: Extension[], runtime: ExtensionRuntime, cwd: string, sessionManager: SessionManager, modelRegistry: ModelRegistry, shellEnvOverrides?: Readonly<Record<string, string>>);
+     bindCore(actions: ExtensionActions, contextActions: ExtensionContextActions, providerActions?: {
+diff --git a/dist/core/extensions/runner.js b/dist/core/extensions/runner.js
+index 418865a..75bfcbe 100644
+--- a/dist/core/extensions/runner.js
++++ b/dist/core/extensions/runner.js
+@@ -149,3 +149,4 @@ export class ExtensionRunner {
+     staleMessage;
+-    constructor(extensions, runtime, cwd, sessionManager, modelRegistry) {
++    shellEnvOverrides;
++    constructor(extensions, runtime, cwd, sessionManager, modelRegistry, shellEnvOverrides = {}) {
+         this.extensions = extensions;
+@@ -156,2 +157,3 @@ export class ExtensionRunner {
+         this.modelRegistry = modelRegistry;
++        this.shellEnvOverrides = shellEnvOverrides;
+     }
+@@ -483,2 +485,6 @@ export class ExtensionRunner {
+             },
++            get shellEnvOverrides() {
++                runner.assertActive();
++                return runner.shellEnvOverrides;
++            },
+             get modelRegistry() {
+diff --git a/dist/core/extensions/types.d.ts b/dist/core/extensions/types.d.ts
+index d0eef2a..874776f 100644
+--- a/dist/core/extensions/types.d.ts
++++ b/dist/core/extensions/types.d.ts
+@@ -219,2 +219,4 @@ export interface ExtensionContext {
+     sessionManager: ReadonlySessionManager;
++    /** Environment variables applied to bash tool spawns for this session. */
++    shellEnvOverrides?: Readonly<Record<string, string>>;
+     /** Model registry for API key resolution */
+diff --git a/dist/core/sdk.d.ts b/dist/core/sdk.d.ts
+index 7778619..4d47cf3 100644
+--- a/dist/core/sdk.d.ts
++++ b/dist/core/sdk.d.ts
+@@ -45,2 +45,4 @@ export interface CreateAgentSessionOptions {
+     customTools?: ToolDefinition[];
++    /** Environment variables merged into bash tool spawns for this session. */
++    shellEnvOverrides?: Record<string, string>;
+     /** Resource loader. When omitted, DefaultResourceLoader is used. */
+diff --git a/dist/core/sdk.js b/dist/core/sdk.js
+index 2e8e67c..5ee5e75 100644
+--- a/dist/core/sdk.js
++++ b/dist/core/sdk.js
+@@ -252,2 +252,3 @@ export async function createAgentSession(options = {}) {
+         customTools: options.customTools,
++        shellEnvOverrides: options.shellEnvOverrides,
+         modelRuntime,
+diff --git a/dist/core/tools/bash.js b/dist/core/tools/bash.js
+index 8028dbf..0a2da3e 100644
+--- a/dist/core/tools/bash.js
++++ b/dist/core/tools/bash.js
+@@ -133,2 +133,4 @@ function resolveSpawnContext(command, cwd, spawnHook, exposeSessionEnvironment,
+     }
++    if (ctx?.shellEnvOverrides)
++        Object.assign(env, ctx.shellEnvOverrides);
+     const baseContext = { command, cwd, env };
+diff --git a/docs/environment-variables.md b/docs/environment-variables.md
+index 072744c..4dedcf8 100644
+--- a/docs/environment-variables.md
++++ b/docs/environment-variables.md
+@@ -27 +27 @@ Commands run by the bash tool receive the current Pi session state:
+-The values are resolved when each command starts. Switching models or changing the reasoning level therefore affects the next bash command without restarting Pi. `PI_PROVIDER` and `PI_MODEL` identify the selected Pi model, not a different upstream model that a router may choose internally.
++The values are resolved when each command starts. Switching models or changing the reasoning level therefore affects the next bash command without restarting Pi. SDK callers can also pass `shellEnvOverrides` to `createAgentSession()`; Pi merges those values after its session metadata and before a bash tool's `spawnHook`. `PI_PROVIDER` and `PI_MODEL` identify the selected Pi model, not a different upstream model that a router may choose internally.
+diff --git a/docs/sdk.md b/docs/sdk.md
+index edced91..27963ab 100644
+--- a/docs/sdk.md
++++ b/docs/sdk.md
+@@ -1000,2 +1000,3 @@ const { session } = await createAgentSession({
+   customTools: [statusTool],
++  shellEnvOverrides: { CI: "1" },
+   resourceLoader: loader,
